@@ -2345,19 +2345,19 @@ function teamSpecs(A,N,pre){
       if(fell) why.push(`<b>Fell most: ${esc(fell.k)}</b> ${rp(fell.a)} → ${fell.b?rp(fell.b):"no sales"} (−${rp(-fell.d)}).`);
       if(rose) why.push(`<b>Rose most: ${esc(rose.k)}</b> ${rose.a?rp(rose.a):"no sales"} → ${rp(rose.b)} (+${rp(rose.d)}).`);
     }
-    S.push({kicker:pre+"Sales trend · last 4 weeks",title:`${rp(L.gmv)} last week${A.lastDays<7?` (to ${fds(A.dataEnd)})`:""}: ${dPct(L.gmv,P.gmv)} vs the week before, ${dPct(L.gmv,md)} vs the ${nP}-week median; ${inv(L)} orders (${dPct(inv(L),inv(P))}, ${dPct(inv(L),mi)})`,
+    S.push({kicker:pre+"Sales trend · last 4 weeks",title:`${rp(L.gmv)} last week${A.lastDays<7?` (to ${fds(A.dataEnd)})`:""}: ${dPct(L.gmv,P.gmv)} vs the week before, ${dPct(L.gmv,md)} vs the ${nP}-week average; ${inv(L)} orders (${dPct(inv(L),inv(P))}, ${dPct(inv(L),mi)})`,
       rows:[{h:60,cards:[{kpiRow:[{v:dPct(L.gmv,P.gmv),u:"",l:`Sales vs week before (${rp(P.gmv)})`,hot:true},
-        {v:dPct(L.gmv,md),u:"",l:`Sales vs ${nP}-week median (${rp(md)})`},
+        {v:dPct(L.gmv,md),u:"",l:`Sales vs ${nP}-week avg (${rp(md)})`},
         {v:dPct(inv(L),inv(P)),u:"",l:`Orders vs week before (${inv(P)})`},
-        {v:dPct(inv(L),mi),u:"",l:`Orders vs ${nP}-week median (${f1(mi)})`}]}]},
+        {v:dPct(inv(L),mi),u:"",l:`Orders vs ${nP}-week avg (${f1(mi)})`}]}]},
       {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:`Weeks start on Monday; orders = unique invoices${A.lastDays<7?"; * partial":""}`,chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
-        {w:1.2,split:[{h:178,title:"Week by week · avg order = median order",table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
+        {w:1.2,split:[{h:178,title:"Week by week",table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
           rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(x.medOrder),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}},
           {title:"Top category",table:{colW:[16,42,42],head:["",`Week of ${fds(P.start)}`,`Last week (${fds(L.start)})`],align:["l","l","l"],
             rows:[["Most sales",...[P,L].map(w=>{ const t=[...w.cat].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${rp(t[1])}`:"–"; })],
               ["Most orders",...[P,L].map(w=>{ const t=[...w.catOrders].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${t[1]} order${t[1]===1?"":"s"}`:"–"; })]].map(r=>[{v:r[0],bold:true},r[1],{v:r[2],bold:true}])}}]}]}],
       notes:[...why,
-        A.lastDays<7&&`<b>Last week stops on ${fds(A.dataEnd)}</b> (${A.lastDays} of 7 days)${A.medPriorLfl!=null?`: on the same first ${A.lastDays} days it is ${dPct(L.lfl,A.medPriorLfl)} vs the earlier weeks' median`:""}.`].filter(Boolean)});
+        A.lastDays<7&&`<b>Last week stops on ${fds(A.dataEnd)}</b> (${A.lastDays} of 7 days)${A.medPriorLfl!=null?`: on the same first ${A.lastDays} days it is ${dPct(L.lfl,A.medPriorLfl)} vs the earlier weeks' average`:""}.`].filter(Boolean)});
     { const sp=S[S.length-1]; sp.notesMax=18+17*sp.notes.length; }  // short one-line findings: size the box to them
     // categories: units vs sales, last week vs the week before
     const CC=cats.map(k=>({k,q:L.catQty.get(k)||0,g:L.cat.get(k)||0,o:L.catOrders.get(k)||0,pq:P.catQty.get(k)||0,pg:P.cat.get(k)||0}));

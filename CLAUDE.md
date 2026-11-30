@@ -17,9 +17,9 @@ added to this deck, not built as separate decks.
   (no both-teams trend, no "Teams at a glance"; the executive summary shows each team on its own). In each team section
   first the summary slide, the only slide that uses the 4 weeks: four deltas (sales last week vs the week before,
   sales vs the median of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
-  median; show the median, not the average), a chart of total sales for the 4 weeks, the week-by-week table (no average row) and under it a "Top category"
-  card (category with the most sales and with the most orders, the week before vs last week). The whole slide uses the median as its
-  average (deltas vs the 3-week median; "Avg order" in the table = median order value). Its yellow box, short lines
+  median, worded "average"), a chart of total sales for the 4 weeks, the week-by-week table (no average row) and under it a "Top category"
+  card (category with the most sales and with the most orders, the week before vs last week). The whole slide computes the median but
+  words it as "average" / "avg" (deltas vs the 3-week median; "Avg order" in the table = median order value). Its yellow box, short lines
   only: (1) why sales rose/fell: orders and the average order (median), in plain words; (2) the category that sold
   most last week, by sales, and its share of last week's sales; (3) the category whose sales fell most vs the week
   before; (4) the category whose sales rose most. Never a long analysis. Every slide after it
