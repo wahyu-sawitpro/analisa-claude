@@ -97,7 +97,7 @@ function narrative(A){
       spG.length&&`<b>${esc(LABEL[sp.k])} predicts the reason.</b> ${esc(spG.slice(0,5).map(g=>`${g.g} (${g.n}): mostly ${TL[g.theme]||lc(g.theme)}`).join("; "))}. The answer depends on which list is being worked, so fix the list, not the pitch.`,
       !A.templated.length&&A.uniform?.length&&`<b>Check the entries of ${esc(andList(A.uniform.map(x=>`${x.p} (${x.same} of ${x.n})`)))}:</b> nearly all have the same status and reason, which looks like a form default rather than what each lead said.`,
       A.askTotal>=3&&A.askUnreach&&`<b>“Still inquiring” is partly a logging habit.</b> ${A.askUnreach} of ${A.askTotal} were recorded when the call didn't connect, so no reason was actually heard.`,
-      A.templated.length&&`<b>${esc(N.tplWho)}: ${N.tplN} engagements look templated</b>: one status, one reason${A.templated.every(t=>t.loc.s>=.9)?` and one location (${esc(A.templated[0].loc.v)})`:""}, no notes${A.templated.some(t=>t.perDay)?` (${A.templated.filter(t=>t.perDay).map(t=>`${esc(t.p.split(" ")[0])} exactly ${t.perDay} a day`).join(", ")})`:""}. They can't say why ${esc(N.tplSrc)} leads say no.`,
+      A.templated.length&&`<b>${N.tplN} engagements look templated</b> (no notes): ${A.templated.map(t=>{ const bl=v=>!v||v==="(blank)"; return `${esc(t.p)} ${A.tplRows.filter(r=>r.pic===t.p).length||t.n}, ${[bl(t.rea.v)?"no reason":"the same reason",bl(t.loc.v)?"no location":`one location (${esc(t.loc.v)})`,t.perDay&&`exactly ${t.perDay} a day`,!bl(t.src.v)&&`source ${esc(t.src.v)}`].filter(Boolean).join(", ")}`; }).join("; ")}. They can't say why leads say no.`,
       A.service.length>=2&&`<b>${A.service.length} more engagements were customers asking where their order is</b>${A.svcRefs.length?` (${A.svcRefs.length} orders named${A.svcSla?`, ${A.svcSla} past the delivery SLA`:""})`:""}; they are left out of the reasons above.`,
       A.locHot&&!A.templated.some(t=>t.loc.v===A.locHot.g)&&`<b>${esc(A.locHot.g)}</b>: ${A.locHot.tn} of ${A.locHot.n} engagements there are ${esc(TL[A.locHot.theme]||lc(A.locHot.theme))}.`
     ].filter(Boolean).slice(0,4);
@@ -795,7 +795,9 @@ function teamSpecs(A,N,pre){
       const one=share>=.3?`; one order alone is ${rp(L.top)}, ${Math.round(share*100)}% of the week`:"";
       why.push(up&&!oUp&&!oSame?`<b>Sales rose although orders fell ${inv(P)} → ${inv(L)}: customers bought in bulk.</b> ${basket[0].toUpperCase()+basket.slice(1)}${one}.`
         :!up&&oUp?`<b>Sales fell although orders rose ${inv(P)} → ${inv(L)}: customers bought less per order.</b> ${basket[0].toUpperCase()+basket.slice(1)}.`
-        :up?`<b>Sales rose with more orders (${inv(P)} → ${inv(L)})${aL>aP?" and bigger ones":""}</b> (${basket}${one}).`
+        :up&&aL<aP?`<b>Sales rose because many more customers ordered (${inv(P)} → ${inv(L)} orders), though each order was smaller.</b> ${basket[0].toUpperCase()+basket.slice(1)}${one}.`
+        :up?`<b>Sales rose with more and bigger orders (${inv(P)} → ${inv(L)}).</b> ${basket[0].toUpperCase()+basket.slice(1)}${one}.`
+        :!oUp&&!oSame&&aL>aP?`<b>Sales fell only ${dPct(L.gmv,P.gmv).replace("−","")}: fewer orders (${inv(P)} → ${inv(L)}), but each was bigger.</b> ${basket[0].toUpperCase()+basket.slice(1)}.`
         :aL<aP*.7&&inv(L)>=inv(P)*.7?`<b>Sales fell mainly because orders were much smaller: fewer bulk orders.</b> ${basket[0].toUpperCase()+basket.slice(1)}; orders ${inv(P)} → ${inv(L)}.`
         :`<b>Sales fell with ${oSame?"the same number of":"fewer"} orders (${inv(P)} → ${inv(L)})${aL<aP?" that were also smaller":""}.</b> ${basket[0].toUpperCase()+basket.slice(1)}.`);
       // customers: is the change the same buyers spending more or less, or different buyers?
@@ -814,15 +816,15 @@ function teamSpecs(A,N,pre){
         {v:dPct(L.gmv,avg),u:"",l:`Sales vs the ${nP}-week average: ${rp(L.gmv)} vs ${rp(avg)}`},
         {v:dPct(inv(L),inv(P)),u:"",l:`Orders (unique invoices) vs the week before: ${inv(L)} vs ${inv(P)}`},
         {v:dPct(inv(L),ai),u:"",l:`Orders vs the ${nP}-week average: ${inv(L)} vs ${f1(ai)}`}]}]},
-      {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:`Weeks start on Monday; orders (unique invoices) in the label${A.lastDays<7?"; * = partial week":""}`,chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
+      {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:`Weeks start on Monday; orders = unique invoices${A.lastDays<7?"; * partial":""}`,chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
         {w:1.2,split:[{h:176,title:"Week by week",table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
           rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(inv(x)?x.gmv/inv(x):0),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}},
           {title:"Top category",table:{colW:[16,42,42],head:["",`Week of ${fds(P.start)}`,`Last week (${fds(L.start)})`],align:["l","l","l"],
             rows:[["Most sales",...[P,L].map(w=>{ const t=[...w.cat].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${rp(t[1])}`:"–"; })],
               ["Most orders",...[P,L].map(w=>{ const t=[...w.catOrders].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${t[1]} order${t[1]===1?"":"s"}`:"–"; })]].map(r=>[{v:r[0],bold:true},r[1],{v:r[2],bold:true}])}}]}]}],
       notes:[...why,
-        partialNote(A)].filter(Boolean)});
-    { const sp=S[S.length-1]; sp.notesMax=26+19*sp.notes.length; }  // short one-line findings: size the box to them
+        A.lastDays<7&&`<b>Last week stops on ${fds(A.dataEnd)}</b> (${A.lastDays} of 7 days)${A.avgPriorLfl!=null?`: on the same first ${A.lastDays} days it is ${dPct(L.lfl,A.avgPriorLfl)} vs the earlier weeks`:""}.`].filter(Boolean)});
+    { const sp=S[S.length-1]; sp.notesMax=20+17*sp.notes.length; }  // short one-line findings: size the box to them
     // categories: units vs sales, last week vs the week before
     const CC=cats.map(k=>({k,q:L.catQty.get(k)||0,g:L.cat.get(k)||0,o:L.catOrders.get(k)||0,pq:P.catQty.get(k)||0,pg:P.cat.get(k)||0}));
     const byQ=CC.filter(c=>c.q).sort((a,b)=>b.q-a.q), byG=CC.filter(c=>c.g).sort((a,b)=>b.g-a.g);
