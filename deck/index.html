@@ -875,7 +875,8 @@ function weekSummary(L){
   const O=[...om.values()], gmv=O.reduce((s,o)=>s+o.gmv,0), cust=new Map();
   O.forEach(o=>{ const f=o.lines[0], k=f.ph||f.nk||f.orderNo||f.invoice; cust.set(k,(cust.get(k)||0)+o.gmv); });
   const by=f=>{ const m=new Map(); L.forEach(l=>{ const k=f(l); if(k) m.set(k,(m.get(k)||0)+(l.gmv||0)); }); return m; };
-  return {orders:O.length,invoices:new Set(L.map((l,i)=>l.invoice||l.orderNo||`line-${i}`)).size,gmv,aov:O.length?gmv/O.length:0,customers:cust.size,cust,top:Math.max(0,...O.map(o=>o.gmv)),
+  const og=O.map(o=>o.gmv).sort((x,y)=>x-y), om_=og.length>>1;
+  return {medOrder:og.length?(og.length%2?og[om_]:(og[om_-1]+og[om_])/2):0,orders:O.length,invoices:new Set(L.map((l,i)=>l.invoice||l.orderNo||`line-${i}`)).size,gmv,aov:O.length?gmv/O.length:0,customers:cust.size,cust,top:Math.max(0,...O.map(o=>o.gmv)),
     newOrders:O.filter(o=>o.lines.some(l=>/new/i.test(l.custStatus||""))).length,
     family:by(l=>l.family),tier:by(l=>priceTierOf(l.category)),region:by(l=>l.region),pic:by(l=>l.pic),app:by(l=>l.app),cat:by(l=>l.category||(L.some(x=>x.category)?"(no category)":null)),
     days:by(l=>l.date?String((l.date.getDay()+6)%7):null),
@@ -2329,44 +2330,35 @@ function teamSpecs(A,N,pre){
     // customers, the category that led each week). Keep it short; no long analysis on this slide.
     const why=[], dG=L.gmv-P.gmv;
     if(dG){
-      // Each line opens with the reason in plain words, then only the numbers that prove it.
-      const aP=inv(P)?P.gmv/inv(P):0, aL=inv(L)?L.gmv/inv(L):0, up=dG>0, oUp=inv(L)>inv(P), oSame=inv(L)===inv(P);
-      const uP=inv(P)&&P.qty?P.qty/inv(P):0, uL=inv(L)&&L.qty?L.qty/inv(L):0, f0=v=>nf.format(Math.round(v));
-      const pc=dPct(L.gmv,P.gmv).replace(/^[+−]/,""), W1=`<b>Why sales ${up?"rose":"fell"} ${pc}:`, ord=`orders ${inv(P)} → ${inv(L)}`, avgO=`average order ${rp(aP)} → ${rp(aL)}`;
-      const bulk=uP&&uL?`, units per order ${f0(uP)} → ${f0(uL)}`:"";
-      const one=share>=.3?`; one order alone is ${rp(L.top)} (${Math.round(share*100)}%)`:"";
-      why.push(up&&!oUp&&!oSame?`${W1} fewer customers, but they bought in bulk.</b> ${ord}, ${avgO}${bulk}${one}.`
-        :!up&&oUp?`${W1} more orders, but each was smaller.</b> ${ord}, ${avgO}${bulk}.`
-        :up&&aL<aP?`${W1} many more customers ordered, though each bought less.</b> ${ord}, ${avgO}${one}.`
-        :up?`${W1} more orders, and bigger ones.</b> ${ord}, ${avgO}${one}.`
-        :!oUp&&!oSame&&aL>aP?`${W1} fewer orders, partly offset by bigger ones.</b> ${ord}, ${avgO}.`
-        :aL<aP*.7&&inv(L)>=inv(P)*.7?`${W1} the big orders stopped.</b> ${avgO}${bulk}; ${ord}.`
-        :`${W1} fewer${aL<aP?" and smaller":""} orders.</b> ${ord}, ${avgO}.`);
-      why[0]=why[0].replace(/<\/b> ([a-z])/,(m,c)=>`</b> ${c.toUpperCase()}`);
-      // customers: the same buyers or different ones
-      const back=[...L.cust.keys()].filter(k=>P.cust.has(k)), lost=[...P.cust].filter(([k])=>!L.cust.has(k)), lostG=lost.reduce((t,[,v])=>t+v,0);
-      const nwG=[...L.cust].filter(([k])=>!P.cust.has(k)).reduce((t,[,v])=>t+v,0), nN=L.customers-back.length;
-      why.push(back.length<=P.customers*.2
-        ?`<b>Different buyers each week:</b> ${nN} new brought ${rp(nwG)}; ${lost.length} from the week before (${rp(lostG)}) didn't reorder${back.length?`, only ${back.length} bought again`:""}.`
-        :`<b>${back.length} of ${P.customers} buyers came back</b> (${rp(back.reduce((t,k)=>t+P.cust.get(k),0))} → ${rp(back.reduce((t,k)=>t+L.cust.get(k),0))}); ${nN} new brought ${rp(nwG)}, ${lost.length} didn't reorder (${rp(lostG)}).`);
-      // the category that moved sales most in the direction of the change
-      const mv=cats.map(k=>({k,a:P.cat.get(k)||0,b:L.cat.get(k)||0})).map(x=>({...x,d:x.b-x.a})).filter(x=>Math.sign(x.d)===Math.sign(dG)).sort((x,y)=>Math.abs(y.d)-Math.abs(x.d))[0];
-      if(mv) why.push(`<b>${esc(mv.k)} ${up?"drove the rise":"drove the drop"}:</b> ${rp(mv.a)} → ${rp(mv.b)}${mv.a&&mv.b?` (orders ${P.catOrders.get(mv.k)||0} → ${L.catOrders.get(mv.k)||0})`:mv.b?", new last week":", no orders last week"}.`);
+      // 1) why sales moved (orders and the average order, which is the median order value); 2) the category that sold
+      // most last week and its share; 3) the category that fell most; 4) the category that rose most (by sales)
+      const aP=P.medOrder, aL=L.medOrder, up=dG>0, oUp=inv(L)>inv(P), oSame=inv(L)===inv(P);
+      const pc=dPct(L.gmv,P.gmv).replace(/^[+−]/,""), nums=`Orders ${inv(P)} → ${inv(L)}, average order ${rp(aP)} → ${rp(aL)}`;
+      const why1=up&&!oUp&&!oSame?"fewer orders, but much bigger ones (bulk buying)":!up&&oUp?"more orders, but each was smaller"
+        :up&&aL<aP?"many more orders, though each was smaller":up?"more orders, and bigger ones"
+        :!oUp&&!oSame&&aL>aP?"fewer orders, partly offset by bigger ones":aL<aP&&!oUp?"fewer and smaller orders":aL<aP?"smaller orders":"fewer orders";
+      why.push(`<b>Why sales ${up?"rose":"fell"} ${pc}: ${why1}.</b> ${nums}${share>=.3?`; one order alone is ${rp(L.top)} (${Math.round(share*100)}%)`:""}.`);
+      const CM=cats.map(k=>({k,a:P.cat.get(k)||0,b:L.cat.get(k)||0})).map(x=>({...x,d:x.b-x.a}));
+      const top=CM.slice().sort((x,y)=>y.b-x.b)[0];
+      if(top&&top.b) why.push(`<b>Sold most last week: ${esc(top.k)}</b> generated ${rp(top.b)} (${Math.round(top.b/L.gmv*100)}% of last week's sales).`);
+      const fell=CM.filter(x=>x.d<0).sort((x,y)=>x.d-y.d)[0], rose=CM.filter(x=>x.d>0).sort((x,y)=>y.d-x.d)[0];
+      if(fell) why.push(`<b>Fell most: ${esc(fell.k)}</b> ${rp(fell.a)} → ${fell.b?rp(fell.b):"no sales"} (−${rp(-fell.d)}).`);
+      if(rose) why.push(`<b>Rose most: ${esc(rose.k)}</b> ${rose.a?rp(rose.a):"no sales"} → ${rp(rose.b)} (+${rp(rose.d)}).`);
     }
     S.push({kicker:pre+"Sales trend · last 4 weeks",title:`${rp(L.gmv)} last week${A.lastDays<7?` (to ${fds(A.dataEnd)})`:""}: ${dPct(L.gmv,P.gmv)} vs the week before, ${dPct(L.gmv,md)} vs the ${nP}-week median; ${inv(L)} orders (${dPct(inv(L),inv(P))}, ${dPct(inv(L),mi)})`,
-      rows:[{h:72,cards:[{kpiRow:[{v:dPct(L.gmv,P.gmv),u:"",l:`Sales vs the week before: ${rp(L.gmv)} vs ${rp(P.gmv)}`,hot:true},
-        {v:dPct(L.gmv,md),u:"",l:`Sales vs the ${nP}-week median: ${rp(L.gmv)} vs ${rp(md)}`},
-        {v:dPct(inv(L),inv(P)),u:"",l:`Orders (unique invoices) vs the week before: ${inv(L)} vs ${inv(P)}`},
-        {v:dPct(inv(L),mi),u:"",l:`Orders vs the ${nP}-week median: ${inv(L)} vs ${f1(mi)}`}]}]},
+      rows:[{h:60,cards:[{kpiRow:[{v:dPct(L.gmv,P.gmv),u:"",l:`Sales vs week before (${rp(P.gmv)})`,hot:true},
+        {v:dPct(L.gmv,md),u:"",l:`Sales vs ${nP}-week median (${rp(md)})`},
+        {v:dPct(inv(L),inv(P)),u:"",l:`Orders vs week before (${inv(P)})`},
+        {v:dPct(inv(L),mi),u:"",l:`Orders vs ${nP}-week median (${f1(mi)})`}]}]},
       {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:`Weeks start on Monday; orders = unique invoices${A.lastDays<7?"; * partial":""}`,chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
-        {w:1.2,split:[{h:176,title:"Week by week",table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
-          rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(inv(x)?x.gmv/inv(x):0),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}},
+        {w:1.2,split:[{h:178,title:"Week by week · avg order = median order",table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
+          rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(x.medOrder),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}},
           {title:"Top category",table:{colW:[16,42,42],head:["",`Week of ${fds(P.start)}`,`Last week (${fds(L.start)})`],align:["l","l","l"],
             rows:[["Most sales",...[P,L].map(w=>{ const t=[...w.cat].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${rp(t[1])}`:"–"; })],
               ["Most orders",...[P,L].map(w=>{ const t=[...w.catOrders].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${t[1]} order${t[1]===1?"":"s"}`:"–"; })]].map(r=>[{v:r[0],bold:true},r[1],{v:r[2],bold:true}])}}]}]}],
       notes:[...why,
         A.lastDays<7&&`<b>Last week stops on ${fds(A.dataEnd)}</b> (${A.lastDays} of 7 days)${A.medPriorLfl!=null?`: on the same first ${A.lastDays} days it is ${dPct(L.lfl,A.medPriorLfl)} vs the earlier weeks' median`:""}.`].filter(Boolean)});
-    { const sp=S[S.length-1]; sp.notesMax=20+17*sp.notes.length; }  // short one-line findings: size the box to them
+    { const sp=S[S.length-1]; sp.notesMax=18+17*sp.notes.length; }  // short one-line findings: size the box to them
     // categories: units vs sales, last week vs the week before
     const CC=cats.map(k=>({k,q:L.catQty.get(k)||0,g:L.cat.get(k)||0,o:L.catOrders.get(k)||0,pq:P.catQty.get(k)||0,pg:P.cat.get(k)||0}));
     const byQ=CC.filter(c=>c.q).sort((a,b)=>b.q-a.q), byG=CC.filter(c=>c.g).sort((a,b)=>b.g-a.g);

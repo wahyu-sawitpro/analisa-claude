@@ -604,7 +604,8 @@ function weekSummary(L){
   const O=[...om.values()], gmv=O.reduce((s,o)=>s+o.gmv,0), cust=new Map();
   O.forEach(o=>{ const f=o.lines[0], k=f.ph||f.nk||f.orderNo||f.invoice; cust.set(k,(cust.get(k)||0)+o.gmv); });
   const by=f=>{ const m=new Map(); L.forEach(l=>{ const k=f(l); if(k) m.set(k,(m.get(k)||0)+(l.gmv||0)); }); return m; };
-  return {orders:O.length,invoices:new Set(L.map((l,i)=>l.invoice||l.orderNo||`line-${i}`)).size,gmv,aov:O.length?gmv/O.length:0,customers:cust.size,cust,top:Math.max(0,...O.map(o=>o.gmv)),
+  const og=O.map(o=>o.gmv).sort((x,y)=>x-y), om_=og.length>>1;
+  return {medOrder:og.length?(og.length%2?og[om_]:(og[om_-1]+og[om_])/2):0,orders:O.length,invoices:new Set(L.map((l,i)=>l.invoice||l.orderNo||`line-${i}`)).size,gmv,aov:O.length?gmv/O.length:0,customers:cust.size,cust,top:Math.max(0,...O.map(o=>o.gmv)),
     newOrders:O.filter(o=>o.lines.some(l=>/new/i.test(l.custStatus||""))).length,
     family:by(l=>l.family),tier:by(l=>priceTierOf(l.category)),region:by(l=>l.region),pic:by(l=>l.pic),app:by(l=>l.app),cat:by(l=>l.category||(L.some(x=>x.category)?"(no category)":null)),
     days:by(l=>l.date?String((l.date.getDay()+6)%7):null),
