@@ -306,7 +306,10 @@ function analyse(sources,opt={}){
     const prior=A.weeks4.slice(0,-1); A.avgPrior=prior.length?prior.reduce((t,x)=>t+x.gmv,0)/prior.length:null;
     A.avgPriorOrders=prior.length?prior.reduce((t,x)=>t+x.orders,0)/prior.length:null;
     A.avgPriorInv=prior.length?prior.reduce((t,x)=>t+x.invoices,0)/prior.length:null;
-    if(A.lastDays<7&&prior.length) A.avgPriorLfl=prior.reduce((t,x)=>t+x.lfl,0)/prior.length; }
+    if(A.lastDays<7&&prior.length) A.avgPriorLfl=prior.reduce((t,x)=>t+x.lfl,0)/prior.length;
+    // medians of the earlier weeks: the summary slide compares last week with these (one huge week doesn't skew them)
+    const med=v=>{ if(!v.length) return null; const a=v.slice().sort((x,y)=>x-y), m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; };
+    A.medPrior=med(prior.map(x=>x.gmv)); A.medPriorInv=med(prior.map(x=>x.invoices)); if(A.lastDays<7) A.medPriorLfl=med(prior.map(x=>x.lfl)); }
   if(!opt.trend&&weeks.length>=2){ prevLines=lines.filter(l=>l.date&&wkOf(l.date)===weeks[1]);
     const keep=lines.filter(l=>!l.date||wkOf(l.date)===weeks[0]); lines.splice(0,lines.length,...keep);
     A.weekStart=new Date(weeks[0]); A.prevStart=new Date(weeks[1]); A.olderWeeks=weeks.length-2; }

@@ -16,8 +16,8 @@ added to this deck, not built as separate decks.
 - **Sales deck structure (composed):** Smallholder and Plantation are separate teams: no slide compares or sums them
   (no both-teams trend, no "Teams at a glance"; the executive summary shows each team on its own). In each team section
   first the summary slide, the only slide that uses the 4 weeks: four deltas (sales last week vs the week before,
-  sales vs the average of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
-  average), a chart of total sales for the 4 weeks, the week-by-week table (no average row) and under it a "Top category"
+  sales vs the median of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
+  median; show the median, not the average), a chart of total sales for the 4 weeks, the week-by-week table (no average row) and under it a "Top category"
   card (category with the most sales and with the most orders, the week before vs last week). Its yellow box says in 2-4 short
   lines why sales fell or rose vs the week before (e.g. smaller average order, fewer customers, the category that
   led last week vs the week before), each line saying what it means, not only the numbers (e.g. sales up
