@@ -609,7 +609,7 @@ function acqBuyersSpecs(Q,pre){
 }
 // First page: weekly acquisition (the week in progress left out), last week vs the week before and vs the median week.
 // Average of every complete week before last week (the running week is already left out).
-const acqPrior=Q=>{ const pr=Q.weeks.slice(0,-1); return {weeks:pr,avg:pr.length?pr.reduce((t,w)=>t+w.total,0)/pr.length:null}; };
+const acqPrior=Q=>{ const pr=Q.weeks.slice(0,-1); return {weeks:pr,avg:pr.length?pr.reduce((t,w)=>t+w.total,0)/pr.length:null,med:pr.length?median(pr.map(w=>w.total)):null}; };
 const isBulk=k=>/injected/i.test(k||"");
 const acqChg=(d,p)=>`${sg(d)}${p?` (${d>=0?"+":"−"}${Math.abs(Math.round(d/p*100))}%)`:d?" (new)":""}`;
 function acqChannelTable(Q){
@@ -675,23 +675,23 @@ function acqCampaignWorkSpec(Q,pre){
 }
 // Users with more than 50 ha (total area as entered by the user): how many, where, and whether that is up or down.
 function acqBigFarmSpec(Q,pre,MIN=50){
-  const L=Q.L, P=Q.P, W=Q.weeks, R=Q.rawRows||[], big=w=>R.filter(r=>r.w===w&&r.ha>MIN), U=big(L.w), UP=P?big(P.w):[], ha=u=>u.reduce((t,r)=>t+r.ha,0);
+  const L=Q.L, P=Q.P, W=Q.weeks, R=Q.rawRows||[], big=w=>R.filter(r=>r.w===w&&r.ha>=MIN), U=big(L.w), UP=P?big(P.w):[], ha=u=>u.reduce((t,r)=>t+r.ha,0);
   const prior=W.slice(0,-1).map(w=>big(w.w).length), avg=prior.length?prior.reduce((a,b)=>a+b,0)/prior.length:0;
   const pv=new Map(); U.forEach(r=>{ const k=r.prov||"No province"; const o=pv.get(k)||{k,n:0,ha:0}; o.n++; o.ha+=r.ha; pv.set(k,o); });
   const rg=new Map(); U.forEach(r=>{ const k=`${r.regency||"–"}|${r.prov||"–"}`; const o=rg.get(k)||{k,n:0,ha:0}; o.n++; o.ha+=r.ha; rg.set(k,o); });
   const provs=[...pv.values()].sort((a,b)=>b.n-a.n||b.ha-a.ha), regs=[...rg.values()].sort((a,b)=>b.n-a.n||b.ha-a.ha), d=U.length-UP.length, o100=U.filter(r=>r.ha>100).length;
   const good=U.length>=avg&&d>=0, kal=U.filter(r=>/kalimantan/i.test(r.prov||"")).length;
-  const kp=[{v:nf.format(U.length),u:"",l:`users above ${MIN} ha last week${P?` (${UP.length} the week before, ${sg(d)})`:""}`,hot:true},
+  const kp=[{v:nf.format(U.length),u:"",l:`users with ${MIN}+ ha last week${P?` (${UP.length} the week before, ${sg(d)})`:""}`,hot:true},
     {v:nf.format(Math.round(ha(U))),u:" ha",l:`declared between them${P?` (${nf.format(Math.round(ha(UP)))} ha the week before)`:""}`},
     {v:`${pct(U.length,L.withFarm||1)}%`,u:"",l:`of the ${nf.format(L.withFarm)} new users who added a farm`},
     {v:nf.format(Math.round(avg)),u:"",l:`a week on average before (${prior.length} weeks); ${o100} of last week's are above 100 ha`}];
-  return {kicker:pre+`Registrations · users above ${MIN} ha`,
-    title:`${U.length} users above ${MIN} ha last week${P?` (${UP.length} the week before)`:""}, ${good?"up":"down"} on the average week of ${Math.round(avg)}; ${provs[0]?`most in ${provs[0].k}`:"no location"}`,
+  return {kicker:pre+`Registrations · users with ${MIN}+ ha`,
+    title:`${U.length} users with ${MIN}+ ha last week${P?` (${UP.length} the week before)`:""}, ${good?"up":"down"} on the average week of ${Math.round(avg)}; ${provs[0]?`most in ${provs[0].k}`:"no location"}`,
     rows:[{h:84,cards:[{kpiRow:kp}]},{cards:[
-      {w:.9,title:`Users above ${MIN} ha per week`,sub:"Complete weeks; last week in green",chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Users",values:W.map(w=>big(w.w).length),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],lblH:22}},
+      {w:.9,title:`Users with ${MIN}+ ha per week`,sub:"Complete weeks; last week in green",chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Users",values:W.map(w=>big(w.w).length),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],lblH:22}},
       {w:.9,title:"By province, last week",chart:{type:"hbar",items:provs.slice(0,7).map(x=>({k:x.k,v:x.n,color:CAT[0],r:`${nf.format(Math.round(x.ha))} ha`})),rowH:30}},
       {w:1.1,title:"By regency, last week",table:{dense:true,colW:[34,34,12,20],head:["Regency","Province","Users","Hectares"],align:["l","l","r","r"],rows:regs.slice(0,8).map(x=>{ const [r,p]=x.k.split("|"); return [r,p,{v:String(x.n),bold:true},nf.format(Math.round(x.ha))]; })}}]}],
-    notes:[`<b>${good?"Good":"Bad"}:</b> ${U.length} users above ${MIN} ha vs ${UP.length} the week before and ${Math.round(avg)} on average; ${good?"more large farmers are joining":"fewer large farmers joined"}.`,
+    notes:[`<b>${good?"Good":"Bad"}:</b> ${U.length} users with ${MIN}+ ha vs ${UP.length} the week before and ${Math.round(avg)} on average; ${good?"more large farmers are joining":"fewer large farmers joined"}.`,
       `<b>Where:</b> ${provs.slice(0,3).map(x=>`${x.k} ${x.n}`).join(", ")}${kal&&!provs.slice(0,3).every(x=>!/kalimantan/i.test(x.k))&&kal===provs.slice(0,3).filter(x=>/kalimantan/i.test(x.k)).reduce((t,x)=>t+x.n,0)?"":kal?`; all Kalimantan ${kal}`:""}. These are the users worth a call from the plantation team.`,
       `<b>Watch:</b> hectares are as entered by the user and not yet validated; confirm on the call.`]};
 }
@@ -754,17 +754,17 @@ function acqChannelNotes(Q){
     bulk.length&&`<b>Watch:</b> Injected User ${nf.format(inj.p)} → ${nf.format(inj.l)} is a bulk add, not growth. Other channel = organic (no UTM).`].filter(Boolean);
 }
 function acqOverviewSpec(Q,pre){
-  const L=Q.L, P=Q.P, W=Q.weeks, {weeks:pr,avg}=acqPrior(Q), d=P?L.total-P.total:0;
+  const L=Q.L, P=Q.P, W=Q.weeks, {weeks:pr,med:avg}=acqPrior(Q), d=P?L.total-P.total:0;
   const own=L.roles?.get("Estate owner")||0, ownP=P?.roles?.get("Estate owner")||0, chs=[...L.src].filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
   const kp=[{v:nf.format(L.total),u:"",l:`acquired last week (${L.label}): ${nf.format(L.total-own)} farmer${L.total-own===1?"":"s"}, ${own} estate owner${own===1?"":"s"}`,hot:true},
     P&&{v:sg(d),u:"",l:`vs the week before (${P.label}): ${nf.format(P.total)}, ${spc(L.total,P.total)}${ownP?`; ${ownP} estate owner${ownP===1?"":"s"} then`:""}`},
-    avg!=null&&{v:sg(Math.round(L.total-avg)),u:"",l:`vs the average week (${nf.format(Math.round(avg))}, ${pr.length} weeks ${pr[0].short} – ${pr[pr.length-1].short}): ${spc(L.total,avg)}`},
-    chs[0]&&{v:nf.format(chs[0][1]),u:"",l:`from ${chs[0][0]}, the largest channel (${pct(chs[0][1],L.total)}% of last week)`}].filter(Boolean);
+    avg!=null&&{v:sg(Math.round(L.total-avg)),u:"",l:`vs the median week (${nf.format(Math.round(avg))}, ${pr.length} weeks ${pr[0].short} – ${pr[pr.length-1].short}): ${spc(L.total,avg)}`},
+    (()=>{ const R=Q.rawRows||[], n=R.filter(r=>r.w===L.w&&r.ha>=50).length, np=P?R.filter(r=>r.w===P.w&&r.ha>=50).length:null; return {v:nf.format(n),u:"",l:`users with 50 ha or more${np!=null?` (${np} the week before)`:""}`}; })()].filter(Boolean);
   const inj=[L,P].filter(Boolean).map(w=>({w,n:w.src.get("Injected User")||0})).filter(o=>o.n);
   return {kicker:pre+"Acquisition · last week at a glance",
-    title:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}${avg!=null?`, ${spc(L.total,avg)} vs the average week`:""}`,
+    title:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}${avg!=null?`, ${spc(L.total,avg)} vs the median week`:""}`,
     rows:[{h:84,cards:[{kpiRow:kp}]},
-      {cards:[{w:.95,title:"Users acquired per week",sub:`Complete weeks; ${Q.dropped?`the week of ${fds(new Date(Q.dropped.w))} is still running (${nf.format(Q.dropped.n)} so far) and left out; `:""}average week ${avg!=null?nf.format(Math.round(avg)):"–"}`,
+      {cards:[{w:.95,title:"Users acquired per week",sub:`Complete weeks; ${Q.dropped?`the week of ${fds(new Date(Q.dropped.w))} is still running (${nf.format(Q.dropped.n)} so far) and left out; `:""}median week ${avg!=null?nf.format(Math.round(avg)):"–"}`,
         chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Users",values:W.map(w=>w.total),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],lblH:24}},
         acqChannelTable(Q)]}],
     notes:acqChannelNotes(Q)};
@@ -802,7 +802,8 @@ function acqChannelSpec(Q,pre){
       const chT={w:1.1,title:"Buyers by channel",table:{colW:[44,24,32],head:["Channel","Bought","Sales"],align:["l","r","r"],rows:T.byCh.map(c=>[{v:c.k,bold:true},`${c.b} of ${nf.format(c.n)}`,{v:rp(c.s),bold:true}])}};
       const itT={w:1,title:"Items bought",table:{colW:[74,26],head:["Item","Users"],align:["l","r"],rows:T.items.slice(0,6).map(x=>[x.k,{v:String(x.n),bold:true}])}};
       const camp=campCard&&{w:1,...campCard,table:{...campCard.table,colW:[46,18,36],head:["Campaign","Last week","Change"],align:["l","r","r"],rows:big.map(x=>[`${x.k} (${x.src})`,{v:nf.format(x.l),bold:true},acqChg(x.d,x.p)])}};
-      return [{h:84,cards:[{kpiRow:kp}]},{cards:[days,chT,itT,camp].filter(Boolean)}]; })(),
+      const so=acqSocial(Q), socC=so.rows.length&&{w:1.15,title:"Social media last week",sub:"No UTM: counted under Other channel",table:{colW:[17,43,40],head:["Date","Account","Views"],align:["l","l","r"],rows:so.top.map(c=>[fds(new Date(c.date+"T12:00:00")),`@${c.account}`,{v:nf.format(c.views),bold:true}])}};
+      return [{h:84,cards:[{kpiRow:kp}]},{cards:[days,chT,itT,socC||camp].filter(Boolean)}]; })(),
     notes:(()=>{ const T=acqBuyStats(Q), BP=P&&P.buyH7||[]; if(!T) return [!big.length&&cm.length&&`<b>Campaign names</b> are shown only for a campaign with ${CMIN}+ users in a week; none reached it last week.`].filter(Boolean);
       const conv=T.byCh.map(c=>({...c,r:c.n?c.b/c.n:0})).sort((a,b)=>b.r-a.r), d0=T.byDay[0], early=T.byDay.slice(0,4).reduce((a,b)=>a+b,0), topI=T.items[0];
       const camp=big[0]&&T.B.filter(r=>r.camp===big[0].k&&r.src===big[0].src), open=(Q.rawRows||[]).filter(r=>r.w===L.w&&r.jd&&dayN(r.jd,Q.lastDate)<7).length;
@@ -811,6 +812,7 @@ function acqChannelSpec(Q,pre){
       return [T.n&&`<b>${up?"Good":"Bad"}:</b> ${rp(T.sales)} in 7 days${sP?` vs ${rp(sP)} the week before (${up?"+":"−"}${Math.abs(Math.round((T.sales/sP-1)*100))}%)`:""}.`,
         T.n&&`<b>Good:</b> buyers decide fast: ${d0} of ${T.n} bought on the join day, ${early===T.n?"all":early} by H+3.`,
         `<b>Bad:</b> only ${T.n} of ${nf.format(L.total)} new users bought (${(T.n/L.total*100).toFixed(1)}%); best rates ${conv.slice(0,2).map(c=>`${c.k} ${c.b} of ${nf.format(c.n)}`).join(", ")}.`,
+        (()=>{ const so=acqSocial(Q).top; return so.length?`<b>Social media:</b> ${so.length} post${so.length===1?"":"s"} last week (top @${esc(so[0].account)}, ${nf.format(so[0].views)} views) may have helped Other channel to ${nf.format(L.src.get("Other channel")||0)} users; without a UTM the link can't be traced.`:null; })(),
         topI&&`<b>Watch:</b> ${pct(T.topaz,T.sales||1)}% of the sales is Topaz, so one product carries it.${open?` H+7 still open for users who joined after ${fds(new Date(Q.lastDate-7*864e5))}.`:""}`].filter(Boolean); })()};
 }
 // When a table keeps an "Other" row, the note under it lists every campaign in it with its counts.

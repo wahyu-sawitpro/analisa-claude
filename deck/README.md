@@ -327,3 +327,6 @@ last order date (sale, Topaz/benih, Toko Keliling, masker).
 Users above 50 ha: a slide after "where users are" with the count per week, by province and regency (no names), total
 hectares and a Good/Bad verdict against the week before and the average week.
 Topaz slide: "When they bought Topaz" shows days from joining to the latest Topaz order (last_benih_order_date): join day, H+1, H+2 ...
+Overview KPIs: last week, change on the week before, change on the MEDIAN of the earlier complete weeks, and users with
+50 ha or more. The "users with 50+ ha" slide uses >= 50 ha. The channels-and-buyers slide shows last week's social media
+posts (else the 100+ campaigns card).
