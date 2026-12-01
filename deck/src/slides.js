@@ -631,7 +631,7 @@ function acqBuyStats(Q){
 }
 // Social media posts dated last week (deck/src/organic-content.json): the 3 accounts with the most views, best post each.
 function acqSocial(Q){ const L=Q.L, best=new Map();
-  (typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).forEach(c=>{ const x=+new Date(c.date+"T12:00:00"); if(x<L.w||x>=L.w+7*864e5) return; const o=best.get(c.account); if(!o||c.views>o.views) best.set(c.account,c); });
+  (typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).forEach(c=>{ const x=+new Date(c.date+"T12:00:00"); if(!isFinite(x)||x<L.w||x>=L.w+7*864e5) return; const o=best.get(c.account); if(!o||c.views>o.views) best.set(c.account,c); });
   const top=[...best.values()].sort((a,b)=>b.views-a.views).slice(0,3);
   return {top,rows:top.map(c=>[fds(new Date(c.date+"T12:00:00")),`@${c.account}`,c.activity||c.platform,{v:nf.format(c.views),bold:true}])}; }
 // Group last week's and the week before's users by source and campaign (or, without a campaign, the utm source name).
@@ -662,10 +662,10 @@ function acqCampaignWorkSpec(Q,pre){
       [{v:"Quality",bold:true},`${pc(top.l.farm,top.l.n)} added a farm (all new users ${pct(L.withFarm,L.total)}%)`],
       top.d<0&&[{v:"Watch",bold:true},`${nf.format(top.p.n)} → ${nf.format(top.l.n)} users: check budget; shift spend to the ad group that buys`]].filter(Boolean); })():null;
   return [{kicker:pre+"Acquisition · campaigns that worked and why",
-    title:camps.length&&top?`${top.name} works: the biggest source of both users (${nf.format(top.l.n)}) and buyers (${top.l.b}, ${rp(top.l.s)})`:`No campaign reached ${CMIN} farmers; ${G[0]?`${G[0].label} led with ${nf.format(G[0].l.n)}`:"no source"}`,
+    title:camps.length&&top?(top.l.b?`${top.name} works: the biggest source of both users (${nf.format(top.l.n)}) and buyers (${top.l.b}, ${rp(top.l.s)})`:`${top.name} brought the most users (${nf.format(top.l.n)}, up from ${nf.format(top.p.n)}) but no buyer yet`):`No campaign reached ${CMIN} farmers; ${G[0]?`${G[0].label} led with ${nf.format(G[0].l.n)}`:"no source"}`,
     rows:[{cards:[{w:1.15,...{title:camps.length?`Campaigns with ${CMIN}+ farmers last week`:"Top utm sources last week",sub:`${camps.length?"Google Ads / Identified Campaigns and ad groups":`No campaign reached ${CMIN} farmers`}; vs ${P?P.label:"–"}; bought within 7 days`,
-      table:{dense:true,colW:[38,9,9,14,8,9,13],head:[camps.length?"Campaign / ad group":"Utm source","Last week","Before","Change","Farm","Bought","Sales H+7"],align:["l","r","r","r","r","r","r"],rows}}},why&&{w:1,title:`Why ${top.name} works`,table:{colW:[22,78],head:["Reason","Evidence last week"],align:["l","l"],rows:why}}].filter(Boolean)}],
-    notes:[camps.length&&top&&`<b>Good, because</b> it reaches people ready to buy and sells them Topaz; buyers ${top.l.b&&L.buyH7?((top.l.b/top.l.n)/(L.buyH7.length/L.total)).toFixed(1):"–"}× the average rate.`,camps.length&&top&&`<b>Watch:</b> ${buyAd?`shift spend to “${esc(buyAd.g)}”`:"keep it running"}${top.d<0?` and restore volume (${nf.format(top.p.n)} → ${nf.format(top.l.n)})`:""}.`].filter(Boolean)},
+      table:{dense:true,colW:[38,9,9,14,8,9,13],head:[camps.length?"Campaign / ad group":"Utm source","Last week","Before","Change","Farm","Bought","Sales H+7"],align:["l","r","r","r","r","r","r"],rows}}},why&&{w:1,title:top.l.b?`Why ${top.name} works`:`${top.name}: volume without sales`,table:{colW:[22,78],head:["Reason","Evidence last week"],align:["l","l"],rows:why}}].filter(Boolean)}],
+    notes:[camps.length&&top&&(top.l.b?`<b>Good, because</b> it reaches people ready to buy and sells them Topaz; buyers ${L.buyH7&&L.buyH7.length?((top.l.b/top.l.n)/(L.buyH7.length/L.total)).toFixed(1):"–"}× the average rate.`:`<b>Bad:</b> ${nf.format(top.l.n)} users but 0 bought within 7 days; ${top.d>0?`volume is up from ${nf.format(top.p.n)}, `:""}sales are not. Check what the ads promise and follow these users up in their first 2 days.`),camps.length&&top&&`<b>Watch:</b> ${buyAd?`shift spend to “${esc(buyAd.g)}”`:top.l.b?"keep it running":"judge it on buyers, not registrations"}${top.d<0?` and restore volume (${nf.format(top.p.n)} → ${nf.format(top.l.n)})`:""}.`].filter(Boolean)},
   {kicker:pre+"Acquisition · Other channel and social media",
     title:`Other channel (organic) grew to ${nf.format(othL)} (${spc(othL,othP)}), higher in the days after ${soc.length?`${soc.length} social media post${soc.length===1?"":"s"}`:"last week's posts"}`,
     rows:[{cards:[{w:1,title:"Social media last week",table:{colW:[16,38,30,16],head:["Date","Account","Activity","Views"],align:["l","l","l","r"],rows:soc.length?acqSocial(Q).rows:[["No post listed for last week","","",""]]}},
@@ -703,8 +703,8 @@ function acqTopazSpec(Q,pre){
   const byI=new Map(); T.forEach(r=>[...new Set((r.itemsH7||[]).filter(i=>/topaz/i.test(i)).map(buyItem))].forEach(i=>byI.set(i,(byI.get(i)||0)+1)));
   const rateT=T.length/L.total, none=L.total-T.length, perBuyer=T.length?s/T.length:0, lt=Q.ltv&&Q.ltv.customers/Q.ltv.registered;
   const kp=[{v:`${(rateT*100).toFixed(1)}%`,u:"",l:`bought Topaz: ${T.length} of ${nf.format(L.total)} new accounts. Low: ${nf.format(none)} did not`,hot:true},
-    {v:rpParts(s)[0],u:rpParts(s)[1],l:`Topaz in 7 days${P?`, ${sp?`${(s/sp).toFixed(1)}×`:"up from Rp0"} the week before. Good`:""}`},
-    {v:rpParts(perBuyer)[0],u:rpParts(perBuyer)[1],l:`per buying account. Good: big orders`},
+    {v:rpParts(s)[0],u:rpParts(s)[1],l:`Topaz in 7 days${P?` vs ${rp(sp)} the week before. ${s>=sp?"Good":"Bad"}`:""}`},
+    {v:rpParts(perBuyer)[0],u:rpParts(perBuyer)[1],l:`per buying account${P&&TP.length?` (${rp(sp/TP.length)} the week before)`:""}`},
     {v:`Rp${nf.format(Math.round(s/L.total))}`,u:"",l:`per new account; at ${(ACQ_ROI*100).toFixed(0)}% ROI Rp${nf.format(Math.round(s/L.total*ACQ_ROI))} vs Rp${nf.format(ACQ_CAC)} CAC`}];
   const all=L.buyH7.reduce((t,r)=>t+r.salesH7,0);
   return {kicker:pre+"Sales · Topaz seed from new farmer accounts",
@@ -715,7 +715,7 @@ function acqTopazSpec(Q,pre){
       (()=>{ const cats=["Join day","H+1","H+2","H+3","H+4","H+5","H+6","H+7"], v=cats.map((c,i)=>T.filter(r=>{ const d=r.lastBenihD&&r.jd?dayN(r.jd,r.lastBenihD):null; return d===i; }).length), last=Math.max(1,...v.map((x,i)=>x?i+1:0));
         return {w:1,title:"When they bought Topaz",sub:"Days from joining to the latest Topaz order",chart:{type:"column",cats:cats.slice(0,last),series:[{name:"Accounts",values:v.slice(0,last),colors:v.slice(0,last).map((x,i)=>i===0?CAT[0]:"#7FA36B")}],lblH:20}}; })()]}],
     notes:[`<b>Bad:</b> ${(rateT*100).toFixed(1)}% conversion; ${nf.format(none)} of ${nf.format(L.total)} new accounts did not buy Topaz in their first week${lt?` (about the lifetime buyer rate of all farmers, ${(lt*100).toFixed(2)}%)`:""}.`,
-      `<b>Good:</b> ${rp(perBuyer)} per buyer and ${sp?`${(s/sp).toFixed(1)}×`:"up from Rp0"} the week before; at ${(ACQ_ROI*100).toFixed(0)}% ROI, Topaz alone earns Rp${nf.format(Math.round(s/L.total*ACQ_ROI))} per new account in week 1, ${pct(s/L.total*ACQ_ROI,ACQ_CAC)}% of the Rp${nf.format(ACQ_CAC)} CAC.`,
+      `<b>${s>=sp?"Good":"Bad"}:</b> ${rp(s)} vs ${rp(sp)} the week before, ${rp(perBuyer)} per buyer; at ${(ACQ_ROI*100).toFixed(0)}% ROI, Topaz alone earns Rp${nf.format(Math.round(s/L.total*ACQ_ROI))} per new account in week 1, ${pct(s/L.total*ACQ_ROI,ACQ_CAC)}% of the Rp${nf.format(ACQ_CAC)} CAC.`,
       (()=>{ const dd=T.map(r=>r.lastBenihD&&r.jd?dayN(r.jd,r.lastBenihD):null).filter(x=>x!=null), d0=dd.filter(x=>x===0).length, d2=dd.filter(x=>x<=2).length; return dd.length?`<b>${d2/dd.length>=.7?"Good":"Watch"}:</b> ${d0} of ${dd.length} bought Topaz on the join day and ${d2} within 2 days, so buyers decide fast; the ones who did not buy in the first days rarely come back in week 1.`:null; })(),
       `<b>Watch:</b> ${(()=>{ const t=[...byG.values()].sort((a,b)=>b.s-a.s)[0]; return t?`${pct(t.s,s)}% came from ${esc(t.k)}, so Topaz depends on one source`:""; })()}; variants: ${[...byI].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${v}`).join(", ")}; no bibit item in the export.`]};
 }
@@ -784,7 +784,7 @@ function acqChannelSpec(Q,pre){
   const dnC=dn[0]&&bigAny.filter(x=>x.src===dn[0].k&&x.d<0).sort((a,b)=>a.d-b.d)[0], upC=byN[0]&&bigAny.filter(x=>x.src===byN[0].k&&x.d>0).sort((a,b)=>b.d-a.d)[0];
   const bulk=ch.filter(c=>isBulk(c.k)&&(c.l||c.p)), f=c=>`${c.k} ${nf.format(c.p)} → ${nf.format(c.l)}`, topz=ch.find(c=>/purchasing\s*topaz/i.test(c.k)&&c.l);
   // social media posts dated last week (deck/src/organic-content.json): the 3 accounts with the most views, best post each
-  const vBest=new Map(); (typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).forEach(c=>{ const x=+new Date(c.date+"T12:00:00"); if(x<L.w||x>=L.w+7*864e5) return; const o=vBest.get(c.account); if(!o||c.views>o.views) vBest.set(c.account,c); });
+  const vBest=new Map(); (typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).forEach(c=>{ const x=+new Date(c.date+"T12:00:00"); if(!isFinite(x)||x<L.w||x>=L.w+7*864e5) return; const o=vBest.get(c.account); if(!o||c.views>o.views) vBest.set(c.account,c); });
   const vTop=[...vBest.values()].sort((a,b)=>b.views-a.views).slice(0,3), vrows=vTop.map(c=>[fds(new Date(c.date+"T12:00:00")),`@${c.account}`,c.activity||c.platform,{v:nf.format(c.views),bold:true}]);
   const campCard=big.length&&{title:`Campaigns, ${CMIN}+ users`,table:{colW:[38,20,12,11,19],head:["Campaign","Utm source","Last week","Share of source","Change vs week before"],align:["l","l","r","r","r"],rows:rowsK}};
   const vCard=vrows.length&&{title:`Social media last week${vrows.length>=3?": top 3 by views":""}`,table:{colW:[16,38,30,16],head:["Date","Account","Activity","Views"],align:["l","l","l","r"],rows:vrows}};
@@ -807,7 +807,9 @@ function acqChannelSpec(Q,pre){
       const conv=T.byCh.map(c=>({...c,r:c.n?c.b/c.n:0})).sort((a,b)=>b.r-a.r), d0=T.byDay[0], early=T.byDay.slice(0,4).reduce((a,b)=>a+b,0), topI=T.items[0];
       const camp=big[0]&&T.B.filter(r=>r.camp===big[0].k&&r.src===big[0].src), open=(Q.rawRows||[]).filter(r=>r.w===L.w&&r.jd&&dayN(r.jd,Q.lastDate)<7).length;
       const sP=(P&&P.buyH7||[]).reduce((t,r)=>t+r.salesH7,0);
-      return [T.n&&`<b>Good:</b> ${rp(T.sales)} in 7 days${sP?` (${(T.sales/sP).toFixed(1)}× the week before)`:""}; ${d0} of ${T.n} bought on the join day, all ${early===T.n?"":`but ${T.n-early} `}by H+3.`,
+      const up=!sP||T.sales>=sP;
+      return [T.n&&`<b>${up?"Good":"Bad"}:</b> ${rp(T.sales)} in 7 days${sP?` vs ${rp(sP)} the week before (${up?"+":"−"}${Math.abs(Math.round((T.sales/sP-1)*100))}%)`:""}.`,
+        T.n&&`<b>Good:</b> buyers decide fast: ${d0} of ${T.n} bought on the join day, ${early===T.n?"all":early} by H+3.`,
         `<b>Bad:</b> only ${T.n} of ${nf.format(L.total)} new users bought (${(T.n/L.total*100).toFixed(1)}%); best rates ${conv.slice(0,2).map(c=>`${c.k} ${c.b} of ${nf.format(c.n)}`).join(", ")}.`,
         topI&&`<b>Watch:</b> ${pct(T.topaz,T.sales||1)}% of the sales is Topaz, so one product carries it.${open?` H+7 still open for users who joined after ${fds(new Date(Q.lastDate-7*864e5))}.`:""}`].filter(Boolean); })()};
 }
