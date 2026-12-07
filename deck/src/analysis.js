@@ -288,6 +288,12 @@ function analyse(sources,opt={}){
   // Sales: the same order line in two uploaded files counts once
   { const seen=new Map(); for(let i=lines.length-1;i>=0;i--){ const l=lines[i], k=[l.orderNo||l.invoice,l.item,l.qty,l.gmv].join("|");
       if(l.orderNo||l.invoice){ if(seen.has(k)&&seen.get(k)!==l._src){ lines.splice(i,1); continue; } seen.set(k,l._src); } } }
+  // A line exported without a product category takes the category the same item has on other lines (or, failing
+  // that, the category of items that share its first words, e.g. "Benih Sawit Topaz ...")
+  if(lines.some(l=>!l.category)&&lines.some(l=>l.category)){
+    const byItem=new Map(), byHead=new Map(), head=t=>String(t||"").toLowerCase().split(/\s+/).slice(0,3).join(" ");
+    lines.forEach(l=>{ if(l.category&&l.item){ byItem.set(l.item,l.category); if(!byHead.has(head(l.item))) byHead.set(head(l.item),l.category); } });
+    lines.forEach(l=>{ if(!l.category&&l.item){ const c=byItem.get(l.item)||byHead.get(head(l.item)); if(c){ l.category=c; l.catFilled=true; } } }); }
   // Two or more weeks of sales (one file or several): analyse the latest Monday–Sunday week, keep the week before to compare
   const wkOf=d=>{ const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-(x.getDay()+6)%7); return +x; };
   const weeks=[...new Set(lines.filter(l=>l.date).map(l=>wkOf(l.date)))].sort((a,b)=>b-a);
