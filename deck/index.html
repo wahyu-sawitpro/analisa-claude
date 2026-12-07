@@ -577,6 +577,7 @@ function analyse(sources,opt={}){
   if(!opt.trend&&weeks.length>=2){
     const W=weeks.slice(0,4).reverse(), wl=w=>allLines.filter(l=>l.date&&wkOf(l.date)===w);
     A.weeks4=W.map(w=>({start:new Date(w),...weekSummary(wl(w))}));
+    A.lines4=W.flatMap(w=>wl(w));
     const last=A.weeks4[A.weeks4.length-1], end=Math.max(...allLines.filter(l=>l.date).map(l=>+l.date)), days=Math.floor((end-weeks[0])/864e5)+1;
     A.lastDays=days>=6?7:days; A.dataEnd=new Date(end); // no sales on Sunday alone doesn't make the week partial
     if(A.lastDays<7) A.weeks4.forEach(x=>{ const cut=+x.start+days*864e5; x.lfl=wl(+x.start).filter(l=>+l.date<cut).reduce((t,l)=>t+(l.gmv||0),0); });
@@ -1631,7 +1632,7 @@ function narrative(A){
     ].filter(Boolean); }
 
   // Engagements logged from a template (same status, reason and location, no notes)
-  N.tplWho=andList(A.templated.map(t=>t.p)); N.tplN=A.tplRows.length||A.templated.reduce((s,t)=>s+t.n,0); N.tplSrc=andList([...new Set(A.templated.map(t=>lc(t.src.v||"these")))]);
+  N.tplWho=andList(A.templated.map(t=>t.p)); N.tplN=A.tplRows.length||A.templated.reduce((s,t)=>s+t.n,0); N.tplSrc=andList([...new Set(A.templated.map(t=>{ const v=lc(t.src.v||""); return !v||/^\(?(blank|not filled|none|-)\)?$/.test(v)?"unsourced":v; }))]);
   N.tplDominant=A.tplRows.length>=Math.max(5,A.notWon.length*.5);
   // Rejection reasons in detail
   const sp=A.reasonSplit[0], TL={"Locked in elsewhere":"locked into a shop, KUD or agent","Still inquiring":"still inquiring","Stock & delivery":"stalled on stock or delivery","Price":"put off by price","Not a fit":"not a fit","Timing":"not buying yet"};
@@ -1673,7 +1674,7 @@ function narrative(A){
     N.regionNote=R0&&R0.orders<=3&&r0top/R0.gmv>=.8?`${R0.k}'s ${rp(R0.gmv)} is mostly one order (${rp(r0top)}), so ${RC&&RC.k!==R0.k?RC.k:"the broader base"} is the steadier market.`:"";
     N.salesTitle=A.noCrm.length/O.length>=.3?`${rp(A.gmv)} from ${O.length} orders, but ${A.noCrm.length} of them never appear in the CRM`
       :`${rp(A.gmv)} from ${O.length} orders; the top 2 make up ${pct(A.top2,A.gmv)}%`; }
-  if(warm) N.warmTitle=A.intentWarm.length>=2?`${warm} leads are still in play, and ${A.intentWarm.length} are already asking how to buy`:`${warm} leads are still in play`;
+  if(warm) N.warmTitle=A.intentWarm.length>=2?`${warm} leads are still in play, and ${A.intentWarm.length} are already asking how to buy`:`${warm} lead${warm===1?" is":"s are"} still in play`;
 
   // Funnel and PIC scorecard
   const FU=A.funnel, steps=FU.slice(1).map((f,i)=>({from:FU[i],to:f,rate:FU[i][1]?f[1]/FU[i][1]:1})).filter(x=>x.from[1]>=5&&(won||x.to[0]!=="Ordered"));
@@ -1944,6 +1945,14 @@ function narrative(A){
   if(VW.length>=20) act.push({t:"Log leads, not live viewers",d:`${VW.length} TikTok live viewers were logged as leads with no phone number. Count viewers separately; log a lead only with a phone number and a stated need.`,o:andList([...new Set(VW.map(r=>r.pic).filter(Boolean))].map(p=>p.split(" ")[0])),w:"This week"});
   if(A.dupOrders&&A.dupOrders.length) act.splice(1,0,{t:`Check possible duplicate order${A.dupOrders.length>1?"s":""}`,d:`${A.dupOrders.map(x=>x.map(o=>o.no).join(" and ")).join("; ")}: same customer, day, products and amount. Cancel one if it was entered twice.`,o:A.dupOrders[0][0].pic||"Order PIC",w:"This week"});
   if(stX.length) act.push({t:`Enter the sale for ${stX.map(x=>x.r.id).join(", ")}`,d:"The team put it on the CRM as closed, but the sales export doesn't reflect it yet. Enter the order or correct the CRM.",o:andList([...new Set(stX.map(x=>x.r.pic))]),w:"This week"});
+  // gone quiet: a category or PIC that carried 15%+ of the 4 weeks' sales and sold nothing last week
+  if(A.weeks4&&A.weeks4.length>=3){ const W4=A.weeks4, LW=W4[W4.length-1], tot=W4.reduce((t,x)=>t+x.gmv,0)||1;
+    const quiet=key=>{ const ks=[...new Set(W4.flatMap(x=>[...x[key].keys()]))]; return ks.map(k=>({k,g:W4.reduce((t,x)=>t+(x[key].get(k)||0),0),wk:W4.filter(x=>(x[key].get(k)||0)>0)}))
+      .filter(x=>x.g/tot>=.15&&!(LW[key].get(x.k)||0)&&x.k!=="(no category)").sort((a,b)=>b.g-a.g); };
+    const qc=quiet("cat"), qp=quiet("pic"), wl=x=>x.wk.map(w=>`${fds(w.start)} ${rp(w[x.key].get(x.k))}`).join(", ");
+    qc.forEach(x=>x.key="cat"); qp.forEach(x=>x.key="pic");
+    if(qc.length||qp.length){ const own=[...new Set([...qp.map(x=>x.k),...(A.lines4||[]).filter(l=>qc.some(c=>c.k===l.category)&&l.pic).map(l=>l.pic)])];
+      act.splice(1,0,{t:`Call the accounts behind ${andList([...qc.map(x=>x.k),...qp.map(x=>x.k+"'s orders")])}: no sale last week`,d:`${[...qc,...qp].map(x=>{ const g=W4.length-1-W4.indexOf(x.wk[x.wk.length-1]); return `${x.k} ${rp(x.g)} in 4 weeks (${pct(x.g,tot)}%: ${wl(x)}), none for ${g>1?g+" weeks":"the last week"}`; }).join("; ")}. Ask each account for its next order date and what they buy meanwhile.`,o:andList(own.slice(0,3))||"Account PIC",w:"This week"}); } }
   N.actions=act.slice(0,6);
   if(N.tplDominant) N.bottom={p:`Make the ${N.tplSrc} logs usable before judging or funding them.`,s:`${N.tplN} of ${n} engagements carry one templated status and reason.${A.won.length?` The ${A.won.length} win${A.won.length>1?"s":""} came from ${andList([...new Set(A.won.map(r=>lc(r.channel||"other")))])}.`:""}`};
   if(!N.bottom.p) N.bottom.p=N.actions[0]?`${N.actions[0].t}.`:"Keep logging every engagement so wins and losses can be compared.";
@@ -2285,7 +2294,7 @@ function teamSpecs(A,N,pre){
     notes.splice(4);
     S.push({kicker:pre+"Success story · who bought and where",title:`${pl(O.length,"order")} from ${pl(A.customers,"customer")}: ${Cg[0]?`${Cg[0].k} is ${share(Cg[0].g)}% of sales`:""}${R[0]&&R[0].k!=="Not recorded"?`, ${R[0].k} ${share(R[0].g)}%`:""}`,
       rows:[{cards:[
-        {w:1,title:"Sales by customer location",sub:"Regency or city; customers in grey",chart:{type:"hbar",items:R.slice(0,6).map(x=>({k:x.k,v:x.g,r:pl(new Set(x.os.map(o=>o.ph||o.nk||o.no)).size,"cust.")})),fmt:rpM}},
+        {w:1,title:"Sales by customer location",sub:"Regency or city; customers in grey",chart:{type:"hbar",items:R.slice(0,6).map(x=>({k:x.k,v:x.g,r:`${new Set(x.os.map(o=>o.ph||o.nk||o.no)).size} cust.`})),fmt:rpM}},
         {w:1.3,title:"Who the buyers are",sub:"Share of the week's sales, %",chart:{type:"stack100",rows}}]}],notes});
     // Which orders make the story: every order of Rp50M+ (else the top 3), customers with more than one invoice this
     // week, and CRM successes that came from an interesting source (ads, social media, referral...) rather than Toling.

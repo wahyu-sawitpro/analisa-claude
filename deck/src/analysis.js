@@ -306,6 +306,7 @@ function analyse(sources,opt={}){
   if(!opt.trend&&weeks.length>=2){
     const W=weeks.slice(0,4).reverse(), wl=w=>allLines.filter(l=>l.date&&wkOf(l.date)===w);
     A.weeks4=W.map(w=>({start:new Date(w),...weekSummary(wl(w))}));
+    A.lines4=W.flatMap(w=>wl(w));
     const last=A.weeks4[A.weeks4.length-1], end=Math.max(...allLines.filter(l=>l.date).map(l=>+l.date)), days=Math.floor((end-weeks[0])/864e5)+1;
     A.lastDays=days>=6?7:days; A.dataEnd=new Date(end); // no sales on Sunday alone doesn't make the week partial
     if(A.lastDays<7) A.weeks4.forEach(x=>{ const cut=+x.start+days*864e5; x.lfl=wl(+x.start).filter(l=>+l.date<cut).reduce((t,l)=>t+(l.gmv||0),0); });
