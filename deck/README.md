@@ -332,3 +332,4 @@ Overview KPIs: last week, change on the week before, change on the MEDIAN of the
 posts (else the 100+ campaigns card).
 Social media: when last week has no posts in organic-content.json, the deck shows the most recent earlier week of posts (labelled with its week) on the overview note, the channels-and-buyers slide and the Other channel slide.
 Overview slide: a "Social media, last 2 weeks" card lists every post of the week before and last week as bullets (account, platform, views, activity), most views first.
+Overview social card: only posts above 10k views in the last 2 weeks (else the top 3); the rest are named in the yellow box; views are as of the "last checked" date in organic-content.json. No Injected User analysis in the overview box.
