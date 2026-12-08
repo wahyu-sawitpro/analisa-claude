@@ -330,3 +330,4 @@ Topaz slide: "When they bought Topaz" shows days from joining to the latest Topa
 Overview KPIs: last week, change on the week before, change on the MEDIAN of the earlier complete weeks, and users with
 50 ha or more. The "users with 50+ ha" slide uses >= 50 ha. The channels-and-buyers slide shows last week's social media
 posts (else the 100+ campaigns card).
+Social media: when last week has no posts in organic-content.json, the deck shows the most recent earlier week of posts (labelled with its week) on the overview note, the channels-and-buyers slide and the Other channel slide.

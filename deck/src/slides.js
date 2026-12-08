@@ -616,7 +616,7 @@ function acqChannelTable(Q){
   const L=Q.L, P=Q.P, keys=Q.srcs.filter(k=>(L.src.get(k)||0)||(P&&P.src.get(k)));
   const ch=keys.map(k=>{ const l=L.src.get(k)||0, p=P?P.src.get(k)||0:0; return {k,l,p,d:l-p}; }).sort((x,y)=>y.l-x.l||y.p-x.p);
   const sh=v=>!v?"–":v/L.total<.005?"<1%":`${pct(v,L.total)}%`;
-  const rows=ch.map(c=>[{v:c.k,bold:true},{v:nf.format(c.l),bold:true},sh(c.l),P?{v:acqChg(c.d,c.p),bold:c.d>0&&!isBulk(c.k)}:"–"]);
+  const rows=ch.filter(c=>c.l).map(c=>[{v:c.k,bold:true},{v:nf.format(c.l),bold:true},sh(c.l),P?{v:acqChg(c.d,c.p),bold:c.d>0&&!isBulk(c.k)}:"–"]);
   rows.push([{v:"Total",bold:true},{v:nf.format(L.total),bold:true},"100%",P?{v:acqChg(L.total-P.total,P.total),bold:true}:"–"]);
   return {w:1.2,title:"Channels last week",table:{dense:true,colW:[57,11,10,22],head:["Channel","Last week","Share",P?`Change vs ${P.short}`:"Change"],align:["l","r","r","r"],rows}};
 }
@@ -629,6 +629,12 @@ function acqBuyStats(Q){
   const im=new Map(); B.forEach(r=>[...new Set((r.itemsH7||[]).map(buyItem))].forEach(it=>{ const o=im.get(it)||{k:it,n:0}; o.n++; im.set(it,o); }));
   return {B,n:B.length,sales:sum(B,"salesH7"),topaz:sum(B,"benihH7"),byDay,cats,byCh,items:[...im.values()].sort((a,b)=>b.n-a.n),noDate:B.filter(r=>day(r)==null).length};
 }
+// The newest social media posts up to the end of last week: last week's, or else the most recent earlier week with posts.
+function acqSocialLatest(Q){ const L=Q.L, end=L.w+7*864e5, all=(typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).map(c=>({...c,t:+new Date(c.date+"T12:00:00")})).filter(c=>isFinite(c.t)&&c.t<end);
+  if(!all.length) return {posts:[],thisWeek:false};
+  const ws=w=>{ const d=new Date(w); d.setHours(0,0,0,0); return +d-((d.getDay()+6)%7)*864e5; }, lw=Math.max(...all.map(c=>ws(c.t)));
+  const posts=all.filter(c=>ws(c.t)===lw).sort((a,b)=>b.views-a.views);
+  return {posts,thisWeek:lw>=L.w,week:lw}; }
 // Social media posts dated last week (deck/src/organic-content.json): the 3 accounts with the most views, best post each.
 function acqSocial(Q){ const L=Q.L, best=new Map();
   (typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).forEach(c=>{ const x=+new Date(c.date+"T12:00:00"); if(!isFinite(x)||x<L.w||x>=L.w+7*864e5) return; const o=best.get(c.account); if(!o||c.views>o.views) best.set(c.account,c); });
@@ -667,11 +673,11 @@ function acqCampaignWorkSpec(Q,pre){
       table:{dense:true,colW:[38,9,9,14,8,9,13],head:[camps.length?"Campaign / ad group":"Utm source","Last week","Before","Change","Farm","Bought","Sales H+7"],align:["l","r","r","r","r","r","r"],rows}}},why&&{w:1,title:top.l.b?`Why ${top.name} works`:`${top.name}: volume without sales`,table:{colW:[22,78],head:["Reason","Evidence last week"],align:["l","l"],rows:why}}].filter(Boolean)}],
     notes:[camps.length&&top&&(top.l.b?`<b>Good, because</b> it reaches people ready to buy and sells them Topaz; buyers ${L.buyH7&&L.buyH7.length?((top.l.b/top.l.n)/(L.buyH7.length/L.total)).toFixed(1):"–"}× the average rate.`:`<b>Bad:</b> ${nf.format(top.l.n)} users but 0 bought within 7 days; ${top.d>0?`volume is up from ${nf.format(top.p.n)}, `:""}sales are not. Check what the ads promise and follow these users up in their first 2 days.`),camps.length&&top&&`<b>Watch:</b> ${buyAd?`shift spend to “${esc(buyAd.g)}”`:top.l.b?"keep it running":"judge it on buyers, not registrations"}${top.d<0?` and restore volume (${nf.format(top.p.n)} → ${nf.format(top.l.n)})`:""}.`].filter(Boolean)},
   {kicker:pre+"Acquisition · Other channel and social media",
-    title:`Other channel (organic) grew to ${nf.format(othL)} (${spc(othL,othP)}), higher in the days after ${soc.length?`${soc.length} social media post${soc.length===1?"":"s"}`:"last week's posts"}`,
-    rows:[{cards:[{w:1,title:"Social media last week",table:{colW:[16,38,30,16],head:["Date","Account","Activity","Views"],align:["l","l","l","r"],rows:soc.length?acqSocial(Q).rows:[["No post listed for last week","","",""]]}},
+    title:(()=>{ const sl=acqSocialLatest(Q); return `Other channel (organic) ${othL>=othP?"grew":"fell"} to ${nf.format(othL)} (${spc(othL,othP)})${soc.length?`, higher in the days after ${soc.length} social media post${soc.length===1?"":"s"}`:sl.posts.length?`; ${sl.posts.length} posts in the week of ${fds(new Date(sl.week))} (${nf.format(sl.posts.reduce((t,c)=>t+c.views,0))} views)`:""}`; })(),
+    rows:[{cards:[(()=>{ const sl=acqSocialLatest(Q); return {w:1,title:sl.thisWeek||!sl.posts.length?"Social media last week":`Social media, week of ${fds(new Date(sl.week))}`,table:{colW:[16,38,30,16],head:["Date","Account","Activity","Views"],align:["l","l","l","r"],rows:sl.posts.length?sl.posts.slice(0,6).map(c=>[fds(new Date(c.t)),`@${c.account}`,c.activity||c.platform,{v:nf.format(c.views),bold:true}]):[["No post listed","","",""]]}}; })(),
       {w:1.2,title:"Other channel (organic) users per day",sub:soc.length?`Post days: ${[...new Set(soc.map(c=>days[dayN(new Date(L.w),new Date(c.date+"T12:00:00"))]))].join(", ")} (darker)`:"Last week",chart:{type:"column",cats:days,series:[{name:"Other channel",values:od,colors:days.map((d,i)=>soc.some(c=>dayN(new Date(L.w),new Date(c.date+"T12:00:00"))===i)?CAT[0]:"#A9B7A0")}],lblH:20}}]}],
     notes:[(()=>{ const pd=[...new Set(soc.map(c=>dayN(new Date(L.w),new Date(c.date+"T12:00:00"))))].filter(i=>i>=0&&i<7).sort(), lp=Math.max(...pd), aft=od.slice(lp+1), bef=od.filter((v,i)=>i<=lp); return pd.length&&aft.length?`<b>Good:</b> after the posts ${Math.round(aft.reduce((a,b)=>a+b,0)/aft.length)} users a day vs ${Math.round(bef.reduce((a,b)=>a+b,0)/bef.length)} before; peak ${days[pk]} (${od[pk]}).`:`<b>Peak:</b> ${days[pk]} (${od[pk]} users).`; })(),
-      `<b>Watch:</b> social media may boost organic sign-ups, but without a UTM the number can't be traced. Add a UTM to each post.`].filter(Boolean)}];
+      `<b>Watch:</b> social media might boost Other channel${soc.length?"":` (the latest posts are from the week of ${(()=>{ const sl=acqSocialLatest(Q); return sl.posts.length?fds(new Date(sl.week)):"–"; })()}, so any effect runs into last week)`}, but without a UTM the number can't be traced. Add a UTM to each post.`].filter(Boolean)}];
 }
 // Users with more than 50 ha (total area as entered by the user): how many, where, and whether that is up or down.
 function acqBigFarmSpec(Q,pre,MIN=50){
@@ -751,6 +757,7 @@ function acqChannelNotes(Q){
   const d=L.total-P.total, ex=spc(L.total-inj.l,P.total-inj.p);
   return [`<b>${d<0?"Bad":"Good"}:</b> total ${sg(d)} (${spc(L.total,P.total)}) on the week before${bulk.length?`; without bulk adds ${ex}`:""}${dn[0]?`. ${dn[0].k} ${sg(dn[0].d)}${dnC?`, mostly “${esc(dnC.k)}” ${nf.format(dnC.p)} → ${nf.format(dnC.l)}`:""}`:""}.`,
     byN[0]&&`<b>Good:</b> ${byN.slice(0,3).map(c=>`${c.k} ${sg(c.d)}`).join(", ")}${byR[0]?`; fastest ${byR[0].k} +${Math.round(byR[0].r*100)}%`:""}${fresh.length?`; new: ${fresh.map(c=>c.k).join(", ")}`:""}.`,
+    (()=>{ const z=ch.filter(c=>!c.l&&c.p).sort((a,b)=>b.p-a.p); return z.length?`<b>Bad:</b> no users last week from ${z.map(c=>`${c.k} (${c.p} the week before)`).join(", ")}.`:null; })(),
     bulk.length&&`<b>Watch:</b> Injected User ${nf.format(inj.p)} → ${nf.format(inj.l)} is a bulk add, not growth. Other channel = organic (no UTM).`].filter(Boolean);
 }
 function acqOverviewSpec(Q,pre){
@@ -767,7 +774,8 @@ function acqOverviewSpec(Q,pre){
       {cards:[{w:.95,title:"Users acquired per week",sub:`Complete weeks; ${Q.dropped?`the week of ${fds(new Date(Q.dropped.w))} is still running (${nf.format(Q.dropped.n)} so far) and left out; `:""}median week ${avg!=null?nf.format(Math.round(avg)):"–"}`,
         chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Users",values:W.map(w=>w.total),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],lblH:24}},
         acqChannelTable(Q)]}],
-    notes:acqChannelNotes(Q)};
+    notes:[...acqChannelNotes(Q),(()=>{ const so=acqSocialLatest(Q); if(!so.posts.length) return null; const top=so.posts.slice(0,4), more=so.posts.length-top.length, tot=so.posts.reduce((t,c)=>t+c.views,0);
+      return `<b>Social media${so.thisWeek?" last week":` (week of ${fds(new Date(so.week))})`}:</b> ${top.map(c=>`${fds(new Date(c.t))} @${esc(c.account)} ${nf.format(c.views)} views`).join("; ")}${more?`; ${more} more`:""} (${nf.format(tot)} views in all). ${so.thisWeek?"These posts":"Posted just before last week, they"} might boost Other channel; without a UTM the number can't be traced.`; })()].filter(Boolean)};
 }
 // Which channels worked: last week against the week before and the average week, with what the users did after joining.
 function acqChannelSpec(Q,pre){
@@ -800,9 +808,9 @@ function acqChannelSpec(Q,pre){
         {v:nf.format(T.byDay[0]),u:"",l:`bought on the day they joined; ${nf.format(T.byDay.slice(1,8).reduce((a,b)=>a+b,0))} on H+1 to H+7`}];
       const days={w:.9,title:"When they bought",sub:"Users by day of their last order after joining",chart:{type:"column",cats:T.cats.slice(0,last),series:[{name:"Users",values:T.byDay.slice(0,last),colors:T.byDay.slice(0,last).map((v,i)=>i===0?CAT[0]:"#7FA36B")}],lblH:22}};
       const chT={w:1.1,title:"Buyers by channel",table:{colW:[44,24,32],head:["Channel","Bought","Sales"],align:["l","r","r"],rows:T.byCh.map(c=>[{v:c.k,bold:true},`${c.b} of ${nf.format(c.n)}`,{v:rp(c.s),bold:true}])}};
-      const itT={w:1,title:"Items bought",table:{colW:[74,26],head:["Item","Users"],align:["l","r"],rows:T.items.slice(0,6).map(x=>[x.k,{v:String(x.n),bold:true}])}};
+      const itT={w:1,title:"Items bought",table:{colW:[74,26],head:["Item","Users"],align:["l","r"],rows:T.items.slice(0,acqSocialLatest(Q).posts.length?4:6).map(x=>[x.k,{v:String(x.n),bold:true}])}};
       const camp=campCard&&{w:1,...campCard,table:{...campCard.table,colW:[46,18,36],head:["Campaign","Last week","Change"],align:["l","r","r"],rows:big.map(x=>[`${x.k} (${x.src})`,{v:nf.format(x.l),bold:true},acqChg(x.d,x.p)])}};
-      const so=acqSocial(Q), socC=so.rows.length&&{w:1.15,title:"Social media last week",sub:"No UTM: counted under Other channel",table:{colW:[17,43,40],head:["Date","Account","Views"],align:["l","l","r"],rows:so.top.map(c=>[fds(new Date(c.date+"T12:00:00")),`@${c.account}`,{v:nf.format(c.views),bold:true}])}};
+      const sl=acqSocialLatest(Q), socC=sl.posts.length&&{w:1.15,title:sl.thisWeek?"Social media last week":`Social media, week of ${fds(new Date(sl.week))}`,sub:"No UTM: counted under Other channel",table:{colW:[17,43,40],head:["Date","Account","Views"],align:["l","l","r"],rows:sl.posts.slice(0,4).map(c=>[fds(new Date(c.t)),`@${c.account}`,{v:nf.format(c.views),bold:true}])}};
       return [{h:84,cards:[{kpiRow:kp}]},{cards:[days,chT,itT,socC||camp].filter(Boolean)}]; })(),
     notes:(()=>{ const T=acqBuyStats(Q), BP=P&&P.buyH7||[]; if(!T) return [!big.length&&cm.length&&`<b>Campaign names</b> are shown only for a campaign with ${CMIN}+ users in a week; none reached it last week.`].filter(Boolean);
       const conv=T.byCh.map(c=>({...c,r:c.n?c.b/c.n:0})).sort((a,b)=>b.r-a.r), d0=T.byDay[0], early=T.byDay.slice(0,4).reduce((a,b)=>a+b,0), topI=T.items[0];
@@ -810,10 +818,10 @@ function acqChannelSpec(Q,pre){
       const sP=(P&&P.buyH7||[]).reduce((t,r)=>t+r.salesH7,0);
       const up=!sP||T.sales>=sP;
       return [T.n&&`<b>${up?"Good":"Bad"}:</b> ${rp(T.sales)} in 7 days${sP?` vs ${rp(sP)} the week before (${up?"+":"−"}${Math.abs(Math.round((T.sales/sP-1)*100))}%)`:""}.`,
-        T.n&&`<b>Good:</b> buyers decide fast: ${d0} of ${T.n} bought on the join day, ${early===T.n?"all":early} by H+3.`,
+        T.n&&`<b>${early/T.n>=.7?"Good":"Watch"}:</b> ${d0} of ${T.n} bought on the join day, ${early===T.n?"all":early} by H+3${T.noDate?` (${T.noDate} without an order date)`:""}.`,
         `<b>Bad:</b> only ${T.n} of ${nf.format(L.total)} new users bought (${(T.n/L.total*100).toFixed(1)}%); best rates ${conv.slice(0,2).map(c=>`${c.k} ${c.b} of ${nf.format(c.n)}`).join(", ")}.`,
-        (()=>{ const so=acqSocial(Q).top; return so.length?`<b>Social media:</b> ${so.length} post${so.length===1?"":"s"} last week (top @${esc(so[0].account)}, ${nf.format(so[0].views)} views) may have helped Other channel to ${nf.format(L.src.get("Other channel")||0)} users; without a UTM the link can't be traced.`:null; })(),
-        topI&&`<b>Watch:</b> ${pct(T.topaz,T.sales||1)}% of the sales is Topaz, so one product carries it.${open?` H+7 still open for users who joined after ${fds(new Date(Q.lastDate-7*864e5))}.`:""}`].filter(Boolean); })()};
+        (()=>{ const sl=acqSocialLatest(Q), so=sl.posts; return so.length?`<b>Social media:</b> ${so.length} post${so.length===1?"":"s"} ${sl.thisWeek?"last week":`in the week of ${fds(new Date(sl.week))}`} (top @${esc(so[0].account)}, ${nf.format(so[0].views)} views) might boost Other channel (${nf.format(L.src.get("Other channel")||0)} users last week); without a UTM the link can't be traced.`:null; })(),
+        topI&&`<b>Watch:</b> ${T.topaz/(T.sales||1)>=.5?`${pct(T.topaz,T.sales||1)}% of the sales is Topaz, so one product carries it.`:(()=>{ const b=[...T.B].sort((a,b)=>b.salesH7-a.salesH7)[0]; return b&&b.salesH7/T.sales>=.5?`one buyer is ${pct(b.salesH7,T.sales)}% of the sales (${rp(b.salesH7)}), so the total swings on single orders.`:`Topaz is only ${pct(T.topaz,T.sales||1)}% of the sales.`; })()}${open?` H+7 still open for users who joined after ${fds(new Date(Q.lastDate-7*864e5))}.`:""}`].filter(Boolean); })()};
 }
 // When a table keeps an "Other" row, the note under it lists every campaign in it with its counts.
 const otherNote=(rest,P,lab="campaigns")=>{ if(!rest.length) return null; const on=[...rest].filter(x=>x.l).sort((a,b)=>b.l-a.l||b.p-a.p), off=rest.filter(x=>!x.l);
