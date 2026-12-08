@@ -121,6 +121,7 @@ function buildPptx(T,DX){
       if(c.title) heading(sl,ox+c.x+20,oy+c.y+16,c.w-40,c.title,c.sub); else if(c.sub) txt(sl,c.sub,{x:X(ox+c.x+20),y:X(oy+c.y+16),w:X(c.w-40),h:0.25,fontSize:9.5,color:"7A8373"});
       const I=c.inner;
       if(c.chart) draw(sl,layoutChart(c.chart,I.w,I.h),ox+c.x+I.x,oy+c.y+I.y);
+      else if(c.bullets) txt(sl,c.bullets.map((b,i)=>({text:`${b.b?b.b+" ":""}${b.t||""}`,options:{bullet:true,breakLine:i<c.bullets.length-1,paraSpaceAfter:4}})),{x:X(ox+c.x+I.x),y:X(oy+c.y+I.y),w:X(I.w),h:X(I.h),fontSize:10,color:"2B2F28",valign:"top",fit:"shrink"});
       else if(c.table){ const T=c.table, al=i=>T.align?.[i]==="r"?"right":T.align?.[i]==="c"?"center":"left";
         const hd=T.head.map((h,i)=>({text:h,options:{bold:true,color:"FFFFFF",fill:{color:"007200"},fontSize:9,align:al(i)}}));
         sl.addTable([hd,...T.rows.map(r=>r.map((v,i)=>{ const c2=cellOf(v); c2.options={...c2.options,align:al(i)}; return c2; }))],

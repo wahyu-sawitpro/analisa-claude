@@ -629,6 +629,9 @@ function acqBuyStats(Q){
   const im=new Map(); B.forEach(r=>[...new Set((r.itemsH7||[]).map(buyItem))].forEach(it=>{ const o=im.get(it)||{k:it,n:0}; o.n++; im.set(it,o); }));
   return {B,n:B.length,sales:sum(B,"salesH7"),topaz:sum(B,"benihH7"),byDay,cats,byCh,items:[...im.values()].sort((a,b)=>b.n-a.n),noDate:B.filter(r=>day(r)==null).length};
 }
+// Social media posts of the last two weeks (the week before and last week), most views first.
+function acqSocial2w(Q){ const L=Q.L, from=L.w-7*864e5, end=L.w+7*864e5;
+  return (typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).map(c=>({...c,t:+new Date(c.date+"T12:00:00")})).filter(c=>isFinite(c.t)&&c.t>=from&&c.t<end).sort((a,b)=>b.views-a.views); }
 // The newest social media posts up to the end of last week: last week's, or else the most recent earlier week with posts.
 function acqSocialLatest(Q){ const L=Q.L, end=L.w+7*864e5, all=(typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).map(c=>({...c,t:+new Date(c.date+"T12:00:00")})).filter(c=>isFinite(c.t)&&c.t<end);
   if(!all.length) return {posts:[],thisWeek:false};
@@ -757,7 +760,7 @@ function acqChannelNotes(Q){
   const d=L.total-P.total, ex=spc(L.total-inj.l,P.total-inj.p);
   return [`<b>${d<0?"Bad":"Good"}:</b> total ${sg(d)} (${spc(L.total,P.total)}) on the week before${bulk.length?`; without bulk adds ${ex}`:""}${dn[0]?`. ${dn[0].k} ${sg(dn[0].d)}${dnC?`, mostly “${esc(dnC.k)}” ${nf.format(dnC.p)} → ${nf.format(dnC.l)}`:""}`:""}.`,
     byN[0]&&`<b>Good:</b> ${byN.slice(0,3).map(c=>`${c.k} ${sg(c.d)}`).join(", ")}${byR[0]?`; fastest ${byR[0].k} +${Math.round(byR[0].r*100)}%`:""}${fresh.length?`; new: ${fresh.map(c=>c.k).join(", ")}`:""}.`,
-    (()=>{ const z=ch.filter(c=>!c.l&&c.p).sort((a,b)=>b.p-a.p); return z.length?`<b>Bad:</b> no users last week from ${z.map(c=>`${c.k} (${c.p} the week before)`).join(", ")}.`:null; })(),
+    (()=>{ const z=ch.filter(c=>!c.l&&c.p).sort((a,b)=>b.p-a.p); return z.length?`<b>Bad:</b> no users last week from ${z.slice(0,2).map(c=>`${c.k} (${c.p} before)`).join(", ")}${z.length>2?` and ${z.length-2} more`:""}.`:null; })(),
     bulk.length&&`<b>Watch:</b> Injected User ${nf.format(inj.p)} → ${nf.format(inj.l)} is a bulk add, not growth. Other channel = organic (no UTM).`].filter(Boolean);
 }
 function acqOverviewSpec(Q,pre){
@@ -771,11 +774,10 @@ function acqOverviewSpec(Q,pre){
   return {kicker:pre+"Acquisition · last week at a glance",
     title:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}${avg!=null?`, ${spc(L.total,avg)} vs the median week`:""}`,
     rows:[{h:84,cards:[{kpiRow:kp}]},
-      {cards:[{w:.95,title:"Users acquired per week",sub:`Complete weeks; ${Q.dropped?`the week of ${fds(new Date(Q.dropped.w))} is still running (${nf.format(Q.dropped.n)} so far) and left out; `:""}median week ${avg!=null?nf.format(Math.round(avg)):"–"}`,
+      {cards:[{w:.9,title:"Users acquired per week",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
         chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Users",values:W.map(w=>w.total),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],lblH:24}},
-        acqChannelTable(Q)]}],
-    notes:[...acqChannelNotes(Q),(()=>{ const so=acqSocialLatest(Q); if(!so.posts.length) return null; const top=so.posts.slice(0,4), more=so.posts.length-top.length, tot=so.posts.reduce((t,c)=>t+c.views,0);
-      return `<b>Social media${so.thisWeek?" last week":` (week of ${fds(new Date(so.week))})`}:</b> ${top.map(c=>`${fds(new Date(c.t))} @${esc(c.account)} ${nf.format(c.views)} views`).join("; ")}${more?`; ${more} more`:""} (${nf.format(tot)} views in all). ${so.thisWeek?"These posts":"Posted just before last week, they"} might boost Other channel; without a UTM the number can't be traced.`; })()].filter(Boolean)};
+        acqChannelTable(Q),(()=>{ const so=acqSocial2w(Q); return so.length?{w:.85,title:"Social media, last 2 weeks",sub:`${fds(new Date(L.w-7*864e5))} – ${fds(new Date(L.w+6*864e5))}, most views first`,bullets:so.slice(0,7).map(c=>({b:`@${c.account}`,t:`· ${c.platform} · ${nf.format(c.views)} views · ${c.activity||"–"}`}))}:null; })()].filter(Boolean)}],
+    notes:[...acqChannelNotes(Q),(()=>{ const so=acqSocial2w(Q); if(!so.length) return null; const tot=so.reduce((t,c)=>t+c.views,0), lw=so.filter(c=>c.t>=L.w); return `<b>Social media:</b> ${so.length} posts in the last 2 weeks (${nf.format(tot)} views${lw.length?`, ${lw.length} last week`:", none last week"}) might boost Other channel; without a UTM the number can't be traced.`; })()].filter(Boolean)};
 }
 // Which channels worked: last week against the week before and the average week, with what the users did after joining.
 function acqChannelSpec(Q,pre){
