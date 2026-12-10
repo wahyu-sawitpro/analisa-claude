@@ -1,0 +1,5 @@
+step_order,step,total_user,pct_dari_kyc_verified,pct_dari_step_sebelumnya
+1,KYC Verified,709,100,100
+2,View,655,92.38,92.38
+3,Add to cart,264,37.24,40.31
+4,Check out,77,10.86,29.17

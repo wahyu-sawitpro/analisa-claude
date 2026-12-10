@@ -1,0 +1,2 @@
+kyc_verified_users,buyers,kyc_to_buyer_pct,total_net_sales,hist_sales_per_kyc_user,net_sales_per_buyer_per_month,margin_per_buyer_per_month,churned,monthly_churn_pct,lifetime_months,ltv_per_buyer,ltv_per_kyc_user,max_cac_per_kyc_user
+709,77,10.86,"3,914,841,834","5,521,639","13,210,940","396,328",16,5.4,18.5,"7,332,072","796,290","265,430"
