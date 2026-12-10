@@ -1,0 +1,117 @@
+WITH
+    data_farm AS (
+        SELECT
+            f.owner_id,
+            ceil(sum(f.area_hectare)) AS total_area_hectare,
+            max(
+                concat(toString(f.farm_lat), ', ', toString(f.farm_long)) NOT IN ('', ', ', '0, 0', '0.0, 0.0')
+            ) AS has_geotag
+        FROM sawitpro_datamart.dim_farm f
+        WHERE f.is_active = TRUE
+        GROUP BY f.owner_id
+    ),
+
+    user_kyc AS (
+        SELECT DISTINCT
+            user_id,
+            1 AS is_kyc_verified
+        FROM user_kyc_documents
+        WHERE user_id IS NOT NULL
+          AND user_id != ''
+          AND status = 'VERIFIED'
+    ),
+
+    data_user AS (
+        SELECT id
+        FROM sawitpro_datamart.datamart_user
+        WHERE status = 'REGISTERED'
+          AND user_role ILIKE '%farmer%'
+    ),
+
+    -- base funnel: farmer KYC verified (kebun > 0, ada geotag, KYC verified) = farmer_kyc_verified di query 1
+    kyc_user AS (
+        SELECT du.id AS user_id
+        FROM data_user du
+        INNER JOIN data_farm df ON du.id = df.owner_id
+        INNER JOIN user_kyc uk  ON du.id = uk.user_id
+        WHERE df.total_area_hectare > 0
+          AND df.has_geotag = 1
+    ),
+
+    -- user yang view halaman 'khusus' di toko di periode terpilih
+    view_user AS (
+        SELECT DISTINCT
+            fe.user_id,
+            1 AS is_view
+        FROM default.flatten_eventapp fe
+        INNER JOIN sawitpro_datamart.dim_date dd ON dd.date_series = toDate(fe.event_time)
+        WHERE fe.app_type = 'sawitproretail'
+          -- AND fe.user_id IS NOT NULL
+          -- AND fe.user_id <> 'Guest'
+          AND fe.event_name = 'page_view'
+          AND fe.page_title ILIKE '%khusus%'
+		   AND fe.app_type_tokosawit = 'PETANI'
+          AND {{time_range}}
+    ),
+
+    -- user yang buka keranjang, datang dari halaman produk 'khusus-petani'
+    keranjang_user AS (
+        SELECT DISTINCT
+            fe.user_id,
+            1 AS is_keranjang
+        FROM default.flatten_eventapp fe
+        INNER JOIN sawitpro_datamart.dim_date dd ON dd.date_series = toDate(fe.event_time)
+        WHERE fe.app_type = 'sawitproretail'
+          -- AND fe.user_id IS NOT NULL
+          -- AND fe.user_id <> 'Guest'
+		   AND fe.app_type_tokosawit = 'PETANI'
+          AND fe.page_title ILIKE '%keranjang%'
+         AND arrayExists(
+                x -> toString(x) ILIKE '%page_referrer%'
+                     AND toString(x) ILIKE '%khusus-petani%',
+                fe.event_params_arr
+              )
+          AND {{time_range}}
+    ),
+
+    -- user yang sampai checkout (purchase)
+    checkout_user AS (
+        SELECT DISTINCT
+            fe.user_id,
+            1 AS is_checkout
+        FROM default.flatten_eventapp fe
+        INNER JOIN sawitpro_datamart.dim_date dd ON dd.date_series = toDate(fe.event_time)
+        WHERE fe.app_type = 'sawitproretail'
+		 AND fe.app_type_tokosawit = 'PETANI'
+          -- AND fe.user_id IS NOT NULL
+          -- AND fe.user_id <> 'Guest'
+          AND fe.page_title ILIKE '%terima kasih%'
+          AND {{time_range}}
+    ),
+
+    funnel_agg AS (
+        SELECT
+            uniqExact(k.user_id) AS step1_kyc_verified,
+            uniqExactIf(k.user_id, vu.is_view = 1) AS step2_view,
+            uniqExactIf(k.user_id, vu.is_view = 1 AND ku.is_keranjang = 1) AS step3_keranjang,
+            uniqExactIf(k.user_id, vu.is_view = 1 AND ku.is_keranjang = 1 AND cu.is_checkout = 1) AS step4_purchase
+        FROM kyc_user k
+        LEFT JOIN view_user vu      ON k.user_id = vu.user_id
+        LEFT JOIN keranjang_user ku ON k.user_id = ku.user_id
+        LEFT JOIN checkout_user cu  ON k.user_id = cu.user_id
+    )
+
+SELECT
+    tupleElement(s, 1) AS step_order,
+    tupleElement(s, 2) AS step,
+    tupleElement(s, 3) AS total_user,
+    round(100 * tupleElement(s, 3) / nullIf(step1_kyc_verified, 0), 2) AS pct_dari_kyc_verified,
+    round(100 * tupleElement(s, 3) / nullIf(tupleElement(s, 4), 0), 2) AS pct_dari_step_sebelumnya
+FROM funnel_agg
+ARRAY JOIN [
+    (1, 'KYC Verified', step1_kyc_verified, step1_kyc_verified),
+    (2, 'View',         step2_view,         step1_kyc_verified),
+    (3, 'Add to cart',    step3_keranjang,    step2_view),
+    (4, 'Check out',     step4_purchase,     step3_keranjang)
+] AS s
+ORDER BY step_order
