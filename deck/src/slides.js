@@ -618,7 +618,7 @@ function acqChannelTable(Q){
   const sh=v=>!v?"–":v/L.total<.005?"<1%":`${pct(v,L.total)}%`;
   const rows=ch.filter(c=>c.l).map(c=>[{v:c.k,bold:true},{v:nf.format(c.l),bold:true},sh(c.l),P?{v:acqChg(c.d,c.p),bold:c.d>0&&!isBulk(c.k)}:"–"]);
   rows.push([{v:"Total",bold:true},{v:nf.format(L.total),bold:true},"100%",P?{v:acqChg(L.total-P.total,P.total),bold:true}:"–"]);
-  return {w:1.2,title:"Channels last week",table:{dense:true,colW:[57,11,10,22],head:["Channel","Last week","Share",P?`Change vs ${P.short}`:"Change"],align:["l","r","r","r"],rows}};
+  return {w:1,title:"Channels last week",table:{dense:true,colW:[44,13,12,31],head:["Channel","Last week","Share","Change"],align:["l","r","r","r"],rows}};
 }
 // Buyers within 7 days of joining: by day of last order, channel and item.
 function acqBuyStats(Q){
@@ -775,8 +775,9 @@ function acqOverviewSpec(Q,pre){
   return {kicker:pre+"Acquisition · last week at a glance",
     title:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}${avg!=null?`, ${spc(L.total,avg)} vs the median week`:""}`,
     rows:[{h:84,cards:[{kpiRow:kp}]},
-      {cards:[{w:.75,title:"Users per week",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
-        chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Users",values:W.map(w=>w.total),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],lblH:24}},
+      {cards:[{w:.95,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
+        chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:(()=>{ const ks=Q.srcs.filter(k=>W.some(w=>w.src.get(k))), tot=k=>W.reduce((t,w)=>t+(w.src.get(k)||0),0), big=ks.filter(k=>tot(k)>=W.reduce((t,w)=>t+w.total,0)*.03), small=ks.filter(k=>!big.includes(k));
+          return [...big.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}},
         acqChannelTable(Q),(()=>{ const so=acqSocial2w(Q), top=so.filter(c=>c.views>10000), show=top.length?top:so.slice(0,3), ck=socialChecked(); return so.length?{w:1.4,title:"Social media that might boost organic channel",foot:`${top.length?"Posts with 10k+ views":"Top 3 posts"}, ${fds(new Date(L.w-7*864e5))} – ${fds(new Date(L.w+6*864e5))}${ck?`; views as of ${fds(ck)}`:""}`,bullets:show.map(c=>({b:`@${c.account}`,t:`· ${c.platform} · ${nf.format(c.views)} views · ${c.activity||"–"} (${fds(new Date(c.t))})`}))}:null; })()].filter(Boolean)}],
     notes:[...acqChannelNotes(Q),(()=>{ const so=acqSocial2w(Q); if(!so.length) return null; const top=so.filter(c=>c.views>10000), shown=top.length?top:so.slice(0,3), rest=so.filter(c=>!shown.includes(c)), tot=so.reduce((t,c)=>t+c.views,0), lw=so.filter(c=>c.t>=L.w), ck=socialChecked();
       return `<b>Social media:</b> ${so.length} posts in the last 2 weeks, ${nf.format(tot)} views${ck?` (as of ${fds(ck)})`:""}${lw.length?`, ${lw.length} last week`:", none last week"}${rest.length?`. Others: ${rest.map(c=>`@${esc(c.account)} ${nf.format(c.views)} (${esc(c.activity||c.platform)})`).join(", ")}`:""}. They might boost Other channel; without a UTM the number can't be traced.`; })()].filter(Boolean)};
