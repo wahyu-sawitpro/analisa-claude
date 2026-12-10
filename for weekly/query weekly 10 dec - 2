@@ -1,0 +1,117 @@
+WITH
+    -- ===== PARAMETERS: edit here =====
+    params AS (
+        SELECT
+            0.03  AS margin_pct,       -- margin % Khusus Petani
+            90    AS churn_days,       -- churned if no purchase for > 90 days
+            36    AS max_lifetime,     -- lifetime cap (months)
+            2.00  AS target_roi        -- target ROI (2.00 = 200%, 0.02 = 2%)
+    ),
+
+    -- ===== KYC verified: same definition as step 1 of the funnel =====
+    data_farm AS (
+        SELECT
+            f.owner_id,
+            ceil(sum(f.area_hectare)) AS total_area_hectare,
+            max(
+                concat(toString(f.farm_lat), ', ', toString(f.farm_long)) NOT IN ('', ', ', '0, 0', '0.0, 0.0')
+            ) AS has_geotag
+        FROM sawitpro_datamart.dim_farm f
+        WHERE f.is_active = TRUE
+        GROUP BY f.owner_id
+    ),
+    user_kyc AS (
+        SELECT DISTINCT user_id
+        FROM user_kyc_documents
+        WHERE user_id IS NOT NULL AND user_id != '' AND status = 'VERIFIED'
+    ),
+    data_user AS (
+        SELECT id
+        FROM sawitpro_datamart.datamart_user
+        WHERE status = 'REGISTERED' AND user_role ILIKE '%farmer%'
+    ),
+    kyc_user AS (
+        SELECT du.id AS user_id
+        FROM data_user du
+        INNER JOIN data_farm df ON du.id = df.owner_id
+        INNER JOIN user_kyc uk  ON du.id = uk.user_id
+        WHERE df.total_area_hectare > 0 AND df.has_geotag = 1
+    ),
+
+    -- ===== Per KYC buyer: Khusus Petani only =====
+    buyer AS (
+        SELECT
+            c.user_id,
+            sum(c.net_sales)                  AS net_sales,
+            sum(c.net_sales) * any(p.margin_pct) AS margin,
+            min(toDate(c.dates))              AS first_order,
+            max(toDate(c.dates))              AS last_order,
+            any(p.churn_days)                 AS churn_days,
+            any(p.max_lifetime)               AS max_lifetime
+        FROM sawitpro_datamart.datamart_customer_360 c
+        INNER JOIN kyc_user k ON k.user_id = c.user_id
+        CROSS JOIN params p
+        WHERE c.sale_order_status != 'CANCELLED'
+          AND c.product_category = 'Khusus Petani'
+          -- AND c.b2b_b2c = 'B2C'          -- enable for B2C only
+        GROUP BY c.user_id
+    ),
+
+    buyer_flag AS (
+        SELECT
+            *,
+            last_order < today() - churn_days AS is_churned,
+            greatest(
+                dateDiff('day', first_order,
+                         if(last_order < today() - churn_days, last_order, today())) / 30.0,
+                1) AS months_active
+        FROM buyer
+    ),
+
+    agg AS (
+        SELECT
+            (SELECT count() FROM kyc_user) AS kyc_verified_users,
+            count()               AS buyers,
+            sum(net_sales)        AS total_net_sales,
+            sum(margin)           AS total_margin,
+            sum(months_active)    AS buyer_months,
+            sum(is_churned)       AS churned,
+            any(max_lifetime)     AS max_lifetime
+        FROM buyer_flag
+    ),
+
+    calc AS (
+        SELECT
+            *,
+            buyers / kyc_verified_users                AS kyc_to_buyer,
+            total_net_sales / buyer_months             AS net_sales_per_month,
+            total_margin / buyer_months                AS margin_per_month,
+            churned / buyer_months                     AS monthly_churn,
+            least(if(churned = 0, max_lifetime, buyer_months / churned), max_lifetime) AS lifetime_months
+        FROM agg
+    )
+
+SELECT
+    kyc_verified_users,
+    buyers,
+    round(100 * kyc_to_buyer, 2)                                  AS kyc_to_buyer_pct,
+
+    -- Historical
+    round(total_net_sales)                                        AS total_net_sales,
+    round(total_net_sales / kyc_verified_users)                   AS hist_sales_per_kyc_user,
+
+    -- LTV components
+    round(net_sales_per_month)                                    AS net_sales_per_buyer_per_month,
+    round(margin_per_month)                                       AS margin_per_buyer_per_month,
+    churned,
+    round(100 * monthly_churn, 2)                                 AS monthly_churn_pct,
+    round(lifetime_months, 1)                                     AS lifetime_months,
+
+    -- LTV
+    round(margin_per_month * lifetime_months)                     AS ltv_per_buyer,
+    round(margin_per_month * lifetime_months * kyc_to_buyer)      AS ltv_per_kyc_user,
+
+    -- Max acquisition cost
+    round(margin_per_month * lifetime_months * kyc_to_buyer
+          / (1 + (SELECT target_roi FROM params)))                AS max_cac_per_kyc_user
+FROM calc
