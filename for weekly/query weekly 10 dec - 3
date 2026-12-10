@@ -1,0 +1,94 @@
+WITH
+    0.02 AS acq_budget_pct,     -- acquisition budget = 2% of sales (company rule)
+
+    -- ===== KYC verified: same definition as step 1 of the funnel =====
+    data_farm AS (
+        SELECT
+            f.owner_id,
+            ceil(sum(f.area_hectare)) AS total_area_hectare,
+            max(
+                concat(toString(f.farm_lat), ', ', toString(f.farm_long)) NOT IN ('', ', ', '0, 0', '0.0, 0.0')
+            ) AS has_geotag
+        FROM sawitpro_datamart.dim_farm f
+        WHERE f.is_active = TRUE
+        GROUP BY f.owner_id
+    ),
+    user_kyc AS (
+        SELECT DISTINCT user_id
+        FROM user_kyc_documents
+        WHERE user_id IS NOT NULL AND user_id != '' AND status = 'VERIFIED'
+    ),
+    data_user AS (
+        SELECT id
+        FROM sawitpro_datamart.datamart_user
+        WHERE user_role ILIKE '%farmer%'
+          AND status = 'REGISTERED'
+    ),
+    kyc_user AS (
+        SELECT du.id AS user_id
+        FROM data_user du
+        INNER JOIN data_farm df ON du.id = df.owner_id
+        INNER JOIN user_kyc uk  ON du.id = uk.user_id
+        WHERE df.total_area_hectare > 0 AND df.has_geotag = 1
+    ),
+
+    -- ===== Khusus Petani sales per registered farmer =====
+    sales_user AS (
+        SELECT
+            c.user_id,
+            sum(c.original_gmv) AS gmv,
+            sum(c.net_sales)    AS net_sales
+        FROM sawitpro_datamart.datamart_customer_360 c
+        INNER JOIN data_user du ON du.id = c.user_id
+        WHERE c.sale_order_status != 'CANCELLED'
+          AND c.b2b_b2c = 'B2C'                        -- comment out to include B2B
+          AND c.product_category = 'Khusus Petani'
+        GROUP BY c.user_id
+    ),
+
+    -- ===== One row per registered farmer, with KYC flag =====
+    base AS (
+        SELECT
+            du.id                                   AS user_id,
+            du.id IN (SELECT user_id FROM kyc_user) AS is_kyc,
+            s.gmv,
+            s.net_sales
+        FROM data_user du
+        LEFT JOIN sales_user s ON du.id = s.user_id
+    ),
+
+    agg AS (
+        SELECT
+            -- All registered farmers
+            count()                                  AS registered_users,
+            countIf(net_sales > 0)                   AS registered_customers,
+            sum(gmv)                                 AS registered_gmv,
+            sum(net_sales)                           AS registered_net_sales,
+
+            -- KYC users
+            countIf(is_kyc)                          AS kyc_users,
+            countIf(is_kyc AND net_sales > 0)        AS kyc_customers,
+            sumIf(gmv, is_kyc)                       AS kyc_gmv,
+            sumIf(net_sales, is_kyc)                 AS kyc_net_sales
+        FROM base
+    )
+
+SELECT
+    tupleElement(r, 1)                                              AS step_order,
+    tupleElement(r, 2)                                              AS basis,
+    tupleElement(r, 3)                                              AS total_user,
+    tupleElement(r, 4)                                              AS customer,
+    round(100 * tupleElement(r, 4) / nullIf(tupleElement(r, 3), 0), 2) AS pct_customer,
+    round(tupleElement(r, 5))                                       AS total_gmv,
+    round(tupleElement(r, 6))                                       AS total_net_sales,
+    round(tupleElement(r, 5) / nullIf(tupleElement(r, 3), 0))       AS gmv_per_user,
+    round(tupleElement(r, 6) / nullIf(tupleElement(r, 3), 0))       AS net_sales_per_user,
+    round(tupleElement(r, 6) / nullIf(tupleElement(r, 3), 0) * acq_budget_pct) AS max_acq_budget_per_user
+FROM agg
+ARRAY JOIN [
+    (1, 'Registered farmer', registered_users,     registered_customers, registered_gmv, registered_net_sales),
+    (2, 'KYC user',          kyc_users,            kyc_customers,        kyc_gmv,        kyc_net_sales),
+    (3, 'Customer (all)',    registered_customers, registered_customers, registered_gmv, registered_net_sales),
+    (4, 'Customer (KYC)',    kyc_customers,        kyc_customers,        kyc_gmv,        kyc_net_sales)
+] AS r
+ORDER BY step_order
