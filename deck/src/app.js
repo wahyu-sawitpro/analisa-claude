@@ -28,6 +28,8 @@ function note(msg,err,html){ const n=document.getElementById("notice"); if(!msg)
 /* ================= File loading ================= */
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const ROLE_SHORT={crm:"CRM",sales:"Sales",price:"Price list",acq:"Acquisition",do:"DO pipeline"};
+// identifies the data the page was published with: files saved in the browser before a newer weekly refresh are set aside
+const SAMPLE_KEY=JSON.stringify((SAMPLE?.sources||[]).map(s=>[s.name,s.rows.length,JSON.stringify(s.rows[0]||{}).length]));
 const SAMPLE_SRCS=(SAMPLE?.sources||[]).map(s=>({...s,on:true,role:"auto",team:"auto"}));
 function sheetToDs(wb,name,sheet){
   return aoaToSource(XLSX.utils.sheet_to_json(wb.Sheets[sheet],{header:1,raw:true,defval:null,blankrows:false}),name,sheet);
@@ -52,7 +54,7 @@ async function readFile(file){
   if(wb.SheetNames.length===1) keep.forEach(d=>d.sheet=null);
   return keep;
 }
-const save=()=>{ try{ state.sample?localStorage.removeItem("sp-deck-data-v7"):localStorage.setItem("sp-deck-data-v7",JSON.stringify({sources:state.sources,dirty:state.dirty})); }catch(e){} };
+const save=()=>{ try{ state.sample?localStorage.removeItem("sp-deck-data-v7"):localStorage.setItem("sp-deck-data-v7",JSON.stringify({sources:state.sources,dirty:state.dirty,sampleKey:SAMPLE_KEY})); }catch(e){} };
 // Upload files / drag and drop: the new files replace what the deck showed. "+ Add files": they join the current files.
 let addMode=false;
 async function loadFiles(list,add=addMode){

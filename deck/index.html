@@ -2831,6 +2831,8 @@ function note(msg,err,html){ const n=document.getElementById("notice"); if(!msg)
 /* ================= File loading ================= */
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const ROLE_SHORT={crm:"CRM",sales:"Sales",price:"Price list",acq:"Acquisition",do:"DO pipeline"};
+// identifies the data the page was published with: files saved in the browser before a newer weekly refresh are set aside
+const SAMPLE_KEY=JSON.stringify((SAMPLE?.sources||[]).map(s=>[s.name,s.rows.length,JSON.stringify(s.rows[0]||{}).length]));
 const SAMPLE_SRCS=(SAMPLE?.sources||[]).map(s=>({...s,on:true,role:"auto",team:"auto"}));
 function sheetToDs(wb,name,sheet){
   return aoaToSource(XLSX.utils.sheet_to_json(wb.Sheets[sheet],{header:1,raw:true,defval:null,blankrows:false}),name,sheet);
@@ -2855,7 +2857,7 @@ async function readFile(file){
   if(wb.SheetNames.length===1) keep.forEach(d=>d.sheet=null);
   return keep;
 }
-const save=()=>{ try{ state.sample?localStorage.removeItem("sp-deck-data-v7"):localStorage.setItem("sp-deck-data-v7",JSON.stringify({sources:state.sources,dirty:state.dirty})); }catch(e){} };
+const save=()=>{ try{ state.sample?localStorage.removeItem("sp-deck-data-v7"):localStorage.setItem("sp-deck-data-v7",JSON.stringify({sources:state.sources,dirty:state.dirty,sampleKey:SAMPLE_KEY})); }catch(e){} };
 // Upload files / drag and drop: the new files replace what the deck showed. "+ Add files": they join the current files.
 let addMode=false;
 async function loadFiles(list,add=addMode){
@@ -3146,10 +3148,13 @@ loadPptx().catch(()=>{});
 /* ================= Boot ================= */
 try{ localStorage.removeItem("sp-deck-data-v6"); }catch(e){}  // files saved by older versions of the page
 let saved=null; try{ saved=JSON.parse(localStorage.getItem("sp-deck-data-v7")||"null") }catch(e){}
-if(saved&&Array.isArray(saved.sources)&&saved.sources.some(d=>d.rows?.length)){
+// files uploaded in this browser before the deck was refreshed with newer data: show the new data, say so
+const stale=saved&&saved.sampleKey!==SAMPLE_KEY;
+if(stale){ try{ localStorage.removeItem("sp-deck-data-v7"); }catch(e){} }
+if(!stale&&saved&&Array.isArray(saved.sources)&&saved.sources.some(d=>d.rows?.length)){
   state.sources=saved.sources; state.sample=false;
   if(!state.sources.some(d=>d.on)) state.sources.forEach(d=>d.on=true);  // never open on an empty deck: switch the saved files back on
   if(saved.dirty){ state.dirty=true; renderSources(); deckEl.innerHTML=`<div class="card"><div class="empty">Your files are loaded. Click <b>&nbsp;Analyze&nbsp;</b> to build the deck.</div></div>`; }
   else analyzeNow();
-} else { state.sources=SAMPLE_SRCS.map(s=>({...s})); analyzeNow(); }
+} else { state.sources=SAMPLE_SRCS.map(s=>({...s})); analyzeNow(); if(stale&&saved?.sources?.length) note("This deck now shows the latest weekly data. Files you uploaded here earlier were set aside; upload them again to analyse them."); }
 </script>

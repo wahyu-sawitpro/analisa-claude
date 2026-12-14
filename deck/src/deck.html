@@ -278,10 +278,13 @@ const SAMPLE=/*SAMPLE_DATA*/null;
 /* ================= Boot ================= */
 try{ localStorage.removeItem("sp-deck-data-v6"); }catch(e){}  // files saved by older versions of the page
 let saved=null; try{ saved=JSON.parse(localStorage.getItem("sp-deck-data-v7")||"null") }catch(e){}
-if(saved&&Array.isArray(saved.sources)&&saved.sources.some(d=>d.rows?.length)){
+// files uploaded in this browser before the deck was refreshed with newer data: show the new data, say so
+const stale=saved&&saved.sampleKey!==SAMPLE_KEY;
+if(stale){ try{ localStorage.removeItem("sp-deck-data-v7"); }catch(e){} }
+if(!stale&&saved&&Array.isArray(saved.sources)&&saved.sources.some(d=>d.rows?.length)){
   state.sources=saved.sources; state.sample=false;
   if(!state.sources.some(d=>d.on)) state.sources.forEach(d=>d.on=true);  // never open on an empty deck: switch the saved files back on
   if(saved.dirty){ state.dirty=true; renderSources(); deckEl.innerHTML=`<div class="card"><div class="empty">Your files are loaded. Click <b>&nbsp;Analyze&nbsp;</b> to build the deck.</div></div>`; }
   else analyzeNow();
-} else { state.sources=SAMPLE_SRCS.map(s=>({...s})); analyzeNow(); }
+} else { state.sources=SAMPLE_SRCS.map(s=>({...s})); analyzeNow(); if(stale&&saved?.sources?.length) note("This deck now shows the latest weekly data. Files you uploaded here earlier were set aside; upload them again to analyse them."); }
 </script>
