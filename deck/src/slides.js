@@ -237,6 +237,12 @@ function narrative(A){
       exPct!=null&&c.orders>1&&p.orders>1&&`<b>Without each week's largest order</b> (${rp(c.top)} vs ${rp(p.top)}), sales is ${exUp?"up":"down"} ${Math.abs(exPct)}%${exUp!==up&&!flat?`, so the headline ${up?"increase":"drop"} is one large order, not the underlying trend`:", so the trend holds beyond a single deal"}.`,
       (pic||reg)&&`<b>Biggest swings:</b> ${[pic&&`PIC ${esc(pic.k)} ${sg(pic.d)}`,reg&&`${esc(reg.k)} ${sg(reg.d)}`].filter(Boolean).join("; ")}.`
     ].filter(Boolean).slice(0,4);
+    // PICs who sold the week before and nothing last week: when they explain a large part of a drop, say who (an owner for the follow-up)
+    { const sold=W.pic.filter(x=>x.prev>0), stop=sold.filter(x=>!x.cur).sort((a,b)=>b.prev-a.prev), stopG=stop.reduce((s,x)=>s+x.prev,0), nPrev=[...p.pic.keys()].length;
+      W.picStop=stop.length?{n:stop.length,of:nPrev,gmv:stopG,top:stop.slice(0,3)}:null;
+      if(!up&&!flat&&stop.length&&stopG>=Math.abs(W.dG)*.3){ const gain=W.pic.filter(x=>x.d>0)[0];
+        N.wowNotes.splice(Math.min(3,N.wowNotes.length),0,`<b>PICs:</b> ${stop.length} of ${nPrev} who sold the week before sold nothing last week (${esc(stop.slice(0,3).map(x=>`${x.k} ${rp(x.prev)}`).join(", "))}${stop.length>3?", …":""}: ${rp(stopG)}, ${Math.round(stopG/Math.abs(W.dG)*100)}% of the drop)${gain?`; ${esc(gain.k)} grew ${sg(gain.d)}`:""}.`);
+        N.wowNotes=N.wowNotes.slice(0,4); } }
   }
 
   // Month-by-month trend (when the sales export covers two or more full months)
@@ -380,7 +386,7 @@ function narrative(A){
     act.splice(N.tplDominant?1:act.length,0,{t:`Log what ${N.tplSrc} leads actually said`,d:`${N.tplN} engagements by ${N.tplWho} share one status, one reason${t.loc.s>=.9?" and one location":""} with no notes. Record the real reason, the lead's location and one line of the conversation, or the ${N.tplSrc} spend can't be judged.`,o:N.tplWho,w:"This week"}); }
   if(A.wow){ const W=A.wow;
     if(!W.up&&!W.flat&&W.retained.prev-W.retained.cur>W.lost.gmv&&W.retained.down) act.unshift({t:`Find out why ${W.retained.down} regular customer${W.retained.down>1?"s":""} bought less`,d:`Customers who ordered in both weeks spent ${rp(W.retained.prev)} → ${rp(W.retained.cur)}${W.family.find(x=>x.d<0)?`; ${W.family.find(x=>x.d<0).k} fell most`:""}. Check stock, price and delivery with each, and agree the next order size.`,o:"Sales PIC",w:"This week"});
-    else if(!W.up&&!W.flat&&W.lost.n>=1) act.unshift({t:`Win back ${W.lost.n} customer${W.lost.n>1?"s":""} who bought the week before`,d:`They spent ${rp(W.lost.gmv)} the week before and nothing last week${W.family.find(x=>x.d<0)?`; ${W.family.find(x=>x.d<0).k} fell most`:""}. Ask what stopped them (stock, price, delivery or timing) and book the next order.`,o:"Sales PIC",w:"This week"});
+    else if(!W.up&&!W.flat&&W.lost.n>=1) act.unshift({t:`Win back ${W.lost.n} customer${W.lost.n>1?"s":""} who bought the week before`,d:`They spent ${rp(W.lost.gmv)} the week before and nothing last week${W.family.find(x=>x.d<0)?`; ${W.family.find(x=>x.d<0).k} fell most`:""}. Ask what stopped them (stock, price, delivery or timing) and book the next order.${W.picStop&&W.picStop.gmv>=Math.abs(W.dG)*.3?` ${W.picStop.n} of ${W.picStop.of} PICs who sold the week before sold nothing last week; start with their customers.`:""}`,o:W.picStop&&W.picStop.gmv>=Math.abs(W.dG)*.3?andList(W.picStop.top.slice(0,2).map(x=>x.k)):"Sales PIC",w:"This week"});
     else if(W.up&&!W.flat) act.splice(1,0,{t:`Repeat what lifted sales ${W.pc!=null?W.pc+"%":""}`,d:`The increase came from ${W.drv}${W.lead?`, led by ${W.lead.k}`:""}. ${W.gained.n?`Book the next order with the ${W.gained.n} customer${W.gained.n>1?"s":""} who didn't buy the week before, within two weeks.`:"Keep the same call list and offer next week."}`,o:"Team lead",w:"Next week"}); }
   if(A.trend){ const T=A.trend, Z=T.Z, ns=T.stopped.length;
     if(ns&&!T.up) act.splice(1,0,{t:`Win back ${T.acc} that stopped ordering`,d:`${andList(T.stopped.map(c=>c.label))} bought ${rp(T.stopped.reduce((s,c)=>s+c.tot,0))} in ${T.preLabel} and nothing in ${Z.label}. Ask what changed (price, supplier, season) and agree the next order; don't let a few accounts carry the month.`,o:andList([...new Set(T.stopped.map(c=>c.pic).filter(Boolean))])||"Account PIC",w:"This week"});
@@ -1240,7 +1246,7 @@ function buildDeck(T,X){
   });
   S.push(contentSlide(next(),"Next steps",`${X.actions.length} draft actions ${X.dop?"to move the DO pipeline":X.acq?"to grow farmer acquisition":X.forecast?"to deliver the stock plan":X.trend?"to recover sales":"for the coming week"}; owners and dates to be agreed`,`
     <div class="act${X.actions.length>4?" act3":""}">${X.actions.map((a,i)=>`<div class="card"><h3><span>${i+1}</span>${esc(a.t)}</h3><p>${esc(a.d)}</p><div class="meta">${a.team?`<span class="team">${esc(a.team)}</span>`:""}<span>Owner: ${esc(a.o)}</span><span class="when">${esc(a.w)}</span></div></div>`).join("")}</div>
-    ${X.gaps.length?`<div class="gaps"><b>Also clean up in the CRM:</b> ${esc(X.gaps.join("; "))}.</div>`:""}`));
+    ${X.gaps.length?`<div class="gaps"><b>Also clean up in the CRM:</b> ${esc(X.gaps.slice(0,X.actions.length>4?2:4).join("; "))}.</div>`:""}`));
   S.push(`<div class="slide closing26"><img class="bg" src="${IMG.closing26}" alt=""><p class="ty">Terima Kasih</p><p class="tag">#TerusTumbuh</p></div>`);
   return S;
 }
