@@ -360,3 +360,8 @@ achievement, WoW), with the note "Target = gap to the 52-week target divided by 
 table is not shown. The yellow box is three short points: why it fell or rose (the channel furthest from its average of
 the 4 weeks before, plus the next biggest mover on the week before), what it means against the weekly target, and what
 to do (when Google Ads dropped).
+
+Social media is back (16 Dec 2026, later): `organic-content.json` is read again (no `NO_ORGANIC` in the weekly script).
+On the overview there is no room for a third table, so the yellow box names the top 3 accounts by views (best post per
+account) of the last 2 weeks, else of the newest week with posts, says they might help Other channel / organic, and
+says when none were posted in the last 2 weeks. `spec.notesH` (viz.js) fixes the yellow box height on a slide.

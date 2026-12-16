@@ -187,7 +187,7 @@ function placeCard(c,x,y,w,h){
   return [{...c,x,y,w,h,inner:{x:CARD.px,y:top,w:w-2*CARD.px,h:h-top-CARD.pb-fh},fh}];
 }
 function layoutPanels(spec){
-  const nh=notesH(spec.notes), H=BODY_H-(nh?nh+GAPY:0), rows=spec.rows, fixed=rows.reduce((s,r)=>s+(r.h||0),0), free=rows.filter(r=>!r.h).length;
+  const nh=spec.notes?.length&&spec.notesH||notesH(spec.notes), H=BODY_H-(nh?nh+GAPY:0), rows=spec.rows, fixed=rows.reduce((s,r)=>s+(r.h||0),0), free=rows.filter(r=>!r.h).length;
   let y=0; const cells=[];
   rows.forEach(r=>{ const h=r.h||(H-fixed-GAPY*(rows.length-1))/(free||1); cells.push(...placeCards(r.cards,0,y,BODY_W,h,true)); y+=h+GAPY; });
   return {cells,notes:nh?{y:BODY_H-nh,h:nh,list:spec.notes}:null};
