@@ -367,3 +367,7 @@ account) of the last 2 weeks, else of the newest week with posts, says they migh
 says when none were posted in the last 2 weeks. `spec.notesH` (viz.js) fixes the yellow box height on a slide.
 Overview social media line: "Social media that might help Other channel / organic, per <last checked date>", then one
 bullet per activity from the JSON (e.g. KOL, Participant Petani Juara) with up to 4 accounts and their views.
+Social media line format (user's standing format): "Some top accounts on social media that might help Other channel /
+organic that have been posted / live in the last 2 weeks, per <last checked date>:" then "• KOL: @a (35.2K views), @b
+(32.3K views)", one bullet per activity, views in K. When no post is in the last 2 weeks, the header says so and names
+the week of the latest posts instead.
