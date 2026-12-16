@@ -354,3 +354,9 @@ week". The yellow box is a sentence analysis of the whole data, not Good/Bad lab
 (years at this pace, growth needed), why the week fell (the channel with the biggest gap against its recent weeks, e.g.
 "since Google Ads brought only 18 farmers against about 300 a week, total acquisition dropped"), what carried the week and
 how many weeks in a row it has fallen. The box does not discuss injected users or "real acquisition".
+
+Overview from 16 Dec 2026 (later): one target table only, "Weekly acquisition vs target" (last week, weekly target,
+achievement, WoW), with the note "Target = gap to the 52-week target divided by 52 weeks"; the total registered users
+table is not shown. The yellow box is three short points: why it fell or rose (the channel furthest from its average of
+the 4 weeks before, plus the next biggest mover on the week before), what it means against the weekly target, and what
+to do (when Google Ads dropped).
