@@ -790,20 +790,21 @@ function acqChannelNotes(Q){
 function acqOverviewSpec(Q,pre){
   const L=Q.L, P=Q.P, W=Q.weeks, {weeks:pr,med:avg}=acqPrior(Q), d=P?L.total-P.total:0;
   const own=L.roles?.get("Estate owner")||0, ownP=P?.roles?.get("Estate owner")||0, chs=[...L.src].filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
-  const T=Q.target, bulkL=[...L.src].filter(([k])=>isBulk(k)).reduce((t,[,v])=>t+v,0), real=L.total-bulkL;
-  const tRow=T&&T.target?[[{v:nf.format(T.total),bold:true},nf.format(T.target),{v:`${(T.total/T.target*100).toFixed(1)}%`,bold:true},nf.format(T.gap),nf.format(T.weekly),{v:nf.format(L.total),bold:true},{v:`${(L.total/T.weekly*100).toFixed(1)}%`,bold:true}]]:null;
-  const tCard=tRow&&{table:{dense:true,colW:[14,14,12,14,16,14,16],head:["Total farmers now","Target (52 weeks)","Achievement","Gap to target","Needed a week","Acquired last week","Of the weekly need"],align:["r","r","r","r","r","r","r"],rows:tRow}};
+  const T=Q.target;
+  const tCards=T&&T.target?[
+    {w:1,title:"Weekly acquisition vs target",table:{dense:true,colW:[34,33,33],head:["Acquired last week","Weekly target","Weekly achievement"],align:["r","r","r"],rows:[[{v:nf.format(L.total),bold:true},nf.format(T.weekly),{v:`${(L.total/T.weekly*100).toFixed(1)}%`,bold:true}]]}},
+    {w:1,title:"Total registered users vs target",table:{dense:true,colW:[34,33,33],head:["Total registered users","Target (52 weeks)","Achievement"],align:["r","r","r"],rows:[[{v:nf.format(T.total),bold:true},nf.format(T.target),{v:`${(T.total/T.target*100).toFixed(1)}%`,bold:true}]]}}]:null;
   // the story of the week, in sentences: pace vs target, what drove the change, what carried the week, what is not real growth
   const story=(()=>{ const out=[], base=W.slice(Math.max(0,W.length-5),-1), av=k=>base.length?base.reduce((t,w)=>t+(w.src.get(k)||0),0)/base.length:0;
     if(T&&T.weekly){ const yrs=T.gap/(L.total||1)/52; out.push(`<b>Pace:</b> ${nf.format(L.total)} new farmers last week is ${(L.total/T.weekly*100).toFixed(1)}% of the ${nf.format(T.weekly)} a week needed to reach ${nf.format(T.target)} in 52 weeks; at this pace the target takes about ${yrs>=2?`${Math.round(yrs)} years`:`${Math.round(yrs*52)} weeks`}, so weekly acquisition must grow about ${Math.round(T.weekly/(L.total||1))}×.`); }
     const ks=Q.srcs.filter(k=>!isBulk(k)), drops=ks.map(k=>({k,l:L.src.get(k)||0,a:av(k),p:P?P.src.get(k)||0:0})).map(o=>({...o,gap:o.l-o.a})).sort((x,y)=>x.gap-y.gap), lead=[...L.src].filter(([k])=>!isBulk(k)).sort((a,b)=>b[1]-a[1])[0];
     const dn=drops[0]; if(dn&&dn.gap<0){ const peak=W.reduce((m,w)=>Math.max(m,w.src.get(dn.k)||0),0); out.push(`<b>Why it fell:</b> since ${dn.k} brought only ${nf.format(dn.l)} farmers last week, against about ${nf.format(Math.round(dn.a))} a week before${peak>dn.a*1.2?` and a peak of ${nf.format(peak)}`:""}, it no longer carries volume, so total acquisition dropped${drops[1]&&drops[1].gap<-20?`; ${drops[1].k} also fell to ${nf.format(drops[1].l)} (about ${nf.format(Math.round(drops[1].a))} before)`:""}.`); }
     const run=(()=>{ let n=0; for(let i=W.length-1;i>0&&W[i].total<W[i-1].total;i--) n++; return n; })();
-    if(lead) out.push(`<b>What carried the week:</b> ${lead[0]} brought ${nf.format(lead[1])} of ${nf.format(L.total)} (${pct(lead[1],L.total)}%)${/other channel/i.test(lead[0])?", farmers who find the app without an ad, so volume now rests on organic reach":""}${bulkL?`; ${nf.format(bulkL)} more were bulk adds (${[...L.src].filter(([k,v])=>isBulk(k)&&v).map(([k])=>k).join(", ")}), so real acquisition was ${nf.format(real)}`:""}${run>=2?`. Acquisition has fallen ${run} weeks in a row, from ${nf.format(W[W.length-1-run].total)}`:""}.`);
+    if(lead) out.push(`<b>What carried the week:</b> ${lead[0]} brought ${nf.format(lead[1])} of ${nf.format(L.total)} (${pct(lead[1],L.total)}%)${/other channel/i.test(lead[0])?", farmers who find the app without an ad, so volume now rests on organic reach":""}${run>=2?`. Acquisition has fallen ${run} weeks in a row, from ${nf.format(W[W.length-1-run].total)}`:""}.`);
     return out; })();
   return {kicker:pre+"Acquisition · last week at a glance",
     title:T&&T.weekly?`${nf.format(L.total)} farmers acquired last week, ${(L.total/T.weekly*100).toFixed(1)}% of the ${nf.format(T.weekly)} a week the target needs; ${(T.total/T.target*100).toFixed(1)}% of ${nf.format(T.target)} reached`:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}`,
-    rows:[...(tCard?[{h:78,cards:[tCard]}]:[]),
+    rows:[...(tCards?[{h:96,cards:tCards}]:[]),
       {cards:[{w:1,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
         chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:(()=>{ const ks=Q.srcs.filter(k=>W.some(w=>w.src.get(k))), tot=k=>W.reduce((t,w)=>t+(w.src.get(k)||0),0), big=ks.filter(k=>tot(k)>=W.reduce((t,w)=>t+w.total,0)*.03), small=ks.filter(k=>!big.includes(k));
           return [...big.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}},

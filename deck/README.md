@@ -348,9 +348,9 @@ as a user), with what each bought.
 script). The LTV file and `organic-content.json` are no longer used: the weekly script builds with `NO_ORGANIC=1`, so the
 LTV slide and the social media tables drop out, and the Other channel slide shows only users per day, noting that
 these users have no UTM and that social media might boost them.
-Overview (first slide): an "against the target" table (total farmers now, target in 52 weeks, achievement, gap, needed a
-week, acquired last week, share of the weekly need), the stacked "Users per week, by channel" chart and "Channels last
+Overview (first slide): two target tables side by side: "Weekly acquisition vs target" (acquired last week, weekly
+target, weekly achievement) and "Total registered users vs target" (total registered users, 52-week target, achievement), the stacked "Users per week, by channel" chart and "Channels last
 week". The yellow box is a sentence analysis of the whole data, not Good/Bad labels: the pace against the weekly need
 (years at this pace, growth needed), why the week fell (the channel with the biggest gap against its recent weeks, e.g.
-"since Google Ads brought only 18 farmers against about 300 a week, total acquisition dropped"), what carried the week,
-bulk adds that are not real acquisition, and how many weeks in a row it has fallen.
+"since Google Ads brought only 18 farmers against about 300 a week, total acquisition dropped"), what carried the week and
+how many weeks in a row it has fallen. The box does not discuss injected users or "real acquisition".
