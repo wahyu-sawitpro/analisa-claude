@@ -795,7 +795,7 @@ function acqOverviewSpec(Q,pre){
     {w:1,title:"Weekly acquisition vs target",sub:`Target = ${nf.format(T.gap)} farmers still needed to reach ${nf.format(T.target)}, divided by 52 weeks`,table:{dense:true,colW:[16,16,22,46],head:["Last week","Target","Achievement","WoW"],align:["r","r","r","r"],rows:[[{v:nf.format(L.total),bold:true},nf.format(T.weekly),{v:`${(L.total/T.weekly*100).toFixed(1)}%`,bold:true},P?{v:`${spc(L.total,P.total)} (${L.total>=P.total?"added":"down"} ${nf.format(Math.abs(L.total-P.total))} users)`,bold:true}:"–"]]}}]:null;
   // social media that might boost Other channel (named in the yellow box; no room for a third table): posts of the last 2 weeks, else the newest week with posts; best post per account
   const socAll=(()=>{ const two=acqSocial2w(Q), sl=two.length?{posts:two,recent:true}:{...acqSocialLatest(Q),recent:false}, best=new Map(); sl.posts.forEach(c=>{ const o=best.get(c.account); if(!o||c.views>o.views) best.set(c.account,c); }); return {...sl,top:[...best.values()].sort((a,b)=>b.views-a.views)}; })();
-  const chk=socialChecked(), socTop=socAll.top.slice(0,3);
+  const chk=socialChecked(), fdl=d=>`${d.getDate()} ${d.toLocaleString("en",{month:"short"})} ${d.getFullYear()}`;
   // the story of the week, in sentences: pace vs target, what drove the change, what carried the week, what is not real growth
   const story=(()=>{ const out=[], base=W.slice(Math.max(0,W.length-5),-1), av=k=>base.length?base.reduce((t,w)=>t+(w.src.get(k)||0),0)/base.length:0;
     const up=P?L.total>=P.total:true, ks=Q.srcs.filter(k=>!isBulk(k)), ch=ks.map(k=>{ const l=L.src.get(k)||0, a=av(k), p=P?P.src.get(k)||0:0; return {k,l,a,p,gap:l-a,d:l-p,peak:W.reduce((m,w)=>Math.max(m,w.src.get(k)||0),0)}; });
@@ -803,11 +803,13 @@ function acqOverviewSpec(Q,pre){
     const lead=[...ch].sort((x,y)=>y.l-x.l)[0];
     if(main&&(up?main.gap>0:main.gap<0)) out.push(`<b>Why it ${up?"rose":"fell"}:</b> ${up?`${main.k} picked up: ${nf.format(main.l)} farmers vs about ${nf.format(Math.round(main.a))} a week in the ${base.length} weeks before`:`${main.k} almost stopped bringing farmers: ${nf.format(main.l)} last week vs about ${nf.format(Math.round(main.a))} a week in the ${base.length} weeks before${main.peak>main.a*1.2?` (peak ${nf.format(main.peak)})`:""}`}${second?`; ${second.k} also ${up?"rose":"fell"} (${nf.format(second.p)} → ${nf.format(second.l)})`:""}.`);
     if(lead) out.push(`<b>What it means:</b> ${/other channel/i.test(lead.k)?`most new farmers now come without an ad (Other channel, ${pct(lead.l,L.total)}%), which brings only a few hundred a week`:`${lead.k} carries the week (${pct(lead.l,L.total)}%)`}${T&&T.weekly?`, far below the ${nf.format(T.weekly)} a week the target needs`:""}.`);
-    if(socTop.length){ const rest=socAll.top.slice(0,3); out.push(`<b>Social media:</b> ${rest.map((c,k)=>`@${c.account} (${nf.format(c.views)}${k?"":" views"})`).join(", ")} might help Other channel / organic${socAll.recent?"":`, but none posted in the last 2 weeks (latest: week of ${fds(new Date(socAll.week))})`}; no UTM, so not traceable.`) }
+    if(socAll.top.length){ const by=new Map(); socAll.top.forEach(c=>{ const k=c.activity||c.platform||"Other"; if(!by.has(k)) by.set(k,[]); by.get(k).push(c); });
+      out.push(`<b>Social media that might help Other channel / organic</b>, per ${chk?fdl(chk):fdl(new Date())}${socAll.recent?" (posts of the last 2 weeks)":` (no posts in the last 2 weeks; latest: week of ${fds(new Date(socAll.week))})`}; no UTM, so not traceable:`);
+      [...by].sort((a,b)=>b[1][0].views-a[1][0].views).forEach(([k,cs])=>out.push(`\u00a0\u00a0• <b>${esc(k)}:</b> ${cs.slice(0,4).map(c=>`@${esc(c.account)} ${nf.format(c.views)} views`).join(", ")}`)); }
     const ads=ch.find(c=>/google ads/i.test(c.k));
     if(!up&&ads&&ads.gap<0) out.push(`<b>What to do:</b> check why Google Ads dropped (budget, paused campaigns, broken link) and restore it; it was the only channel bringing hundreds a week.`);
     return out; })();
-  return {kicker:pre+"Acquisition · last week at a glance",notesH:22+18*(story.length+1),
+  return {kicker:pre+"Acquisition · last week at a glance",notesH:24+18*story.length,
     title:T&&T.weekly?`${nf.format(L.total)} farmers acquired last week${P?` (${spc(L.total,P.total)} WoW)`:""}, only ${(L.total/T.weekly*100).toFixed(1)}% of the ${nf.format(T.weekly)} weekly target`:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}`,
     rows:[...(tCards?[{h:108,cards:tCards}]:[]),
       {cards:[{w:1,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,

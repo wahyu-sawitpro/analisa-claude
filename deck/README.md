@@ -365,3 +365,5 @@ Social media is back (16 Dec 2026, later): `organic-content.json` is read again 
 On the overview there is no room for a third table, so the yellow box names the top 3 accounts by views (best post per
 account) of the last 2 weeks, else of the newest week with posts, says they might help Other channel / organic, and
 says when none were posted in the last 2 weeks. `spec.notesH` (viz.js) fixes the yellow box height on a slide.
+Overview social media line: "Social media that might help Other channel / organic, per <last checked date>", then one
+bullet per activity from the JSON (e.g. KOL, Participant Petani Juara) with up to 4 accounts and their views.
