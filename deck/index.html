@@ -2315,7 +2315,7 @@ function acqOverviewSpec(Q,pre){
   const own=L.roles?.get("Estate owner")||0, ownP=P?.roles?.get("Estate owner")||0, chs=[...L.src].filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
   const T=Q.target;
   const tCards=T&&T.target?[
-    {w:1,title:"Weekly acquisition vs target",table:{dense:true,colW:[34,33,33],head:["Acquired last week","Weekly target","Weekly achievement"],align:["r","r","r"],rows:[[{v:nf.format(L.total),bold:true},nf.format(T.weekly),{v:`${(L.total/T.weekly*100).toFixed(1)}%`,bold:true}]]}},
+    {w:1,title:"Weekly acquisition vs target",table:{dense:true,colW:[16,16,22,46],head:["Last week","Target","Achievement","WoW"],align:["r","r","r","r"],rows:[[{v:nf.format(L.total),bold:true},nf.format(T.weekly),{v:`${(L.total/T.weekly*100).toFixed(1)}%`,bold:true},P?{v:`${spc(L.total,P.total)} (${L.total>=P.total?"added":"down"} ${nf.format(Math.abs(L.total-P.total))} users)`,bold:true}:"–"]]}},
     {w:1,title:"Total registered users vs target",table:{dense:true,colW:[34,33,33],head:["Total registered users","Target (52 weeks)","Achievement"],align:["r","r","r"],rows:[[{v:nf.format(T.total),bold:true},nf.format(T.target),{v:`${(T.total/T.target*100).toFixed(1)}%`,bold:true}]]}}]:null;
   // the story of the week, in sentences: pace vs target, what drove the change, what carried the week, what is not real growth
   const story=(()=>{ const out=[], base=W.slice(Math.max(0,W.length-5),-1), av=k=>base.length?base.reduce((t,w)=>t+(w.src.get(k)||0),0)/base.length:0;
@@ -2327,7 +2327,7 @@ function acqOverviewSpec(Q,pre){
     return out; })();
   return {kicker:pre+"Acquisition · last week at a glance",
     title:T&&T.weekly?`${nf.format(L.total)} farmers acquired last week, ${(L.total/T.weekly*100).toFixed(1)}% of the ${nf.format(T.weekly)} a week the target needs; ${(T.total/T.target*100).toFixed(1)}% of ${nf.format(T.target)} reached`:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}`,
-    rows:[...(tCards?[{h:96,cards:tCards}]:[]),
+    rows:[...(tCards?[{h:100,cards:tCards}]:[]),
       {cards:[{w:1,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
         chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:(()=>{ const ks=Q.srcs.filter(k=>W.some(w=>w.src.get(k))), tot=k=>W.reduce((t,w)=>t+(w.src.get(k)||0),0), big=ks.filter(k=>tot(k)>=W.reduce((t,w)=>t+w.total,0)*.03), small=ks.filter(k=>!big.includes(k));
           return [...big.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}},
