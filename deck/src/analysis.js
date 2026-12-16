@@ -86,7 +86,12 @@ const isPriceList=headers=>{ const h=headers.map(norm);
 const isLtv=headers=>{ const h=headers.map(x=>String(x).toLowerCase().trim()); return h.includes("registered_user")&&h.some(x=>/^ltv_/.test(x)); };
 function ltvOf(d){ const r=d.rows[0]||{}, g=k=>toNum(r[Object.keys(r).find(x=>x.toLowerCase().trim()===k)]);
   return {name:d.name,registered:g("registered_user"),customers:g("customer"),gmv:g("total_gmv_b2c"),net:g("total_net_sales_b2c"),ltvGmv:g("ltv_gmv"),ltvNet:g("ltv_net_sales")}; }
+// The weekly target file: total farmers now, the target, the gap and the new farmers needed a week.
+const isTarget=headers=>{ const h=headers.map(x=>String(x).toLowerCase().trim()); return h.includes("total_farmer")&&h.includes("target"); };
+function targetOf(d){ const r=d.rows[0]||{}, g=k=>toNum(r[Object.keys(r).find(x=>x.toLowerCase().trim()===k)]);
+  return {total:g("total_farmer"),target:g("target"),gap:g("gap_to_target"),weekly:g("weekly_new_farmer_needed")}; }
 function detectRole(headers){
+  if(isTarget(headers)) return "target";
   if(isLtv(headers)) return "ltv";
   if(isAcqList(headers)) return "acq";
   if(isDoList(headers)) return "do";
@@ -772,7 +777,8 @@ function analyseTeams(sources){
   const dop=sources.filter(d=>(d.role&&d.role!=="auto"?d.role:detectRole(d.headers))==="do");
   if(dop.length&&!acq.length){ const Q=doPipeline(dop); return [{name:"DO pipeline",A:{dop:Q,crm:[],orders:[],won:[],has:{},dates:Q.dates,gmv:0},C:null,sources:dop,left:sources.length-dop.length}]; }
   const ltv=sources.filter(d=>(d.role&&d.role!=="auto"?d.role:detectRole(d.headers))==="ltv");
-  if(acq.length){ const Q=acquisition(acq); if(ltv.length) Q.ltv=ltvOf(ltv[0]); return [{name:"Farmer acquisition",A:{acq:Q,crm:[],orders:[],won:[],has:{},dates:Q.dates,gmv:0},C:null,sources:acq,left:sources.length-acq.length}]; }
+  const tgt=sources.filter(d=>(d.role&&d.role!=="auto"?d.role:detectRole(d.headers))==="target");
+  if(acq.length){ const Q=acquisition(acq); if(ltv.length) Q.ltv=ltvOf(ltv[0]); if(tgt.length) Q.target=targetOf(tgt[0]); return [{name:"Farmer acquisition",A:{acq:Q,crm:[],orders:[],won:[],has:{},dates:Q.dates,gmv:0},C:null,sources:acq,left:sources.length-acq.length}]; }
   const TR=trendMode(sources), parts=new Map(), add=(t,d)=>{ if(!parts.has(t)) parts.set(t,[]); parts.get(t).push(d); };
   const prices=[];
   for(const d of sources){

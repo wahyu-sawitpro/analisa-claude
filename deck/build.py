@@ -13,7 +13,7 @@ import os
 sample = json.loads(pathlib.Path(os.environ.get("SAMPLE") or root / "src/sample-data.json").read_text())
 html = html.replace("/*SAMPLE_DATA*/null", json.dumps(sample, ensure_ascii=False))
 content = root / "src/organic-content.json"
-html = html.replace("/*ORGANIC_CONTENT*/[]", content.read_text() if content.exists() else "[]")
+html = html.replace("/*ORGANIC_CONTENT*/[]", content.read_text() if content.exists() and not os.environ.get("NO_ORGANIC") else "[]")  # NO_ORGANIC=1: leave the social media posts out
 # DECK_MODE=registrations builds the published Farmer Registrations deck (registration export only, nothing kept in the browser)
 html = html.replace('/*DECK_MODE*/"all"', json.dumps(os.environ.get("DECK_MODE") or "all"))
 if os.environ.get("DECK_MODE") == "registrations": html = html.replace("<title>SawitPRO Deck</title>", "<title>SawitPRO Farmer Acquisition Deck</title>", 1)
