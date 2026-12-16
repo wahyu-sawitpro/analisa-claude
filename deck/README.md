@@ -333,3 +333,11 @@ posts (else the 100+ campaigns card).
 Social media: when last week has no posts in organic-content.json, the deck shows the most recent earlier week of posts (labelled with its week) on the overview note, the channels-and-buyers slide and the Other channel slide.
 Overview slide: a "Social media, last 2 weeks" card lists every post of the week before and last week as bullets (account, platform, views, activity), most views first.
 Overview social card: only posts above 10k views in the last 2 weeks (else the top 3); the rest are named in the yellow box; views are as of the "last checked" date in organic-content.json. No Injected User analysis in the overview box.
+
+`query_farmer_meeting.sql` (repository root) is the query behind `Farmer register for weekly farmer.csv`: it sets the
+utm source in stages (Google Ads, Meta, Injected User, Identified Campaigns / Organic, then Purchasing Topaz = Benih
+order on the register day, Topaz = viewed a Topaz product in the app before registering, and overrides for Injected
+Topaz from Toko Sawit (phone list), HKP Auction and Duta from Mandiri Program (duta lists)). The "Topaz" slide counts
+the three Topaz sources per week: Topaz (visited Toko Sawit and viewed Topaz first, then registered), Purchasing Topaz
+(joined and bought Topaz in the same week) and Injected Topaz from Toko Sawit (bought Topaz, never registered, injected
+as a user), with what each bought.

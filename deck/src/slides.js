@@ -706,6 +706,28 @@ function acqBigFarmSpec(Q,pre,MIN=50){
       `<b>Where:</b> ${provs.slice(0,3).map(x=>`${x.k} ${x.n}`).join(", ")}${kal&&!provs.slice(0,3).every(x=>!/kalimantan/i.test(x.k))&&kal===provs.slice(0,3).filter(x=>/kalimantan/i.test(x.k)).reduce((t,x)=>t+x.n,0)?"":kal?`; all Kalimantan ${kal}`:""}. These are the users worth a call from the plantation team.`,
       `<b>Watch:</b> hectares are as entered by the user and not yet validated; confirm on the call.`]};
 }
+// The three Topaz utm sources (from query_farmer_meeting.sql): how many users each brought, per week, and what they bought.
+const TOPAZ_SRC=[["Topaz","Visited Toko Sawit, viewed Topaz first, then registered in the app"],["Purchasing Topaz (bought Topaz on join day)","Joined and bought Topaz in the same week"],["Injected Topaz from Toko Sawit","Bought Topaz at Toko Sawit, never registered; injected as a user"]];
+function acqTopazUtmSpec(Q,pre){
+  const L=Q.L, P=Q.P, W=Q.weeks, R=Q.rawRows||[], g=(w,k)=>w?w.src.get(k)||0:0, tot=w=>TOPAZ_SRC.reduce((t,[k])=>t+g(w,k),0);
+  if(!W.some(w=>tot(w))) return null;
+  const u=k=>R.filter(r=>r.w===L.w&&r.src===k), before=k=>u(k).filter(r=>r.lastBenihD&&r.jd&&r.lastBenihD<r.jd).length, buy=k=>u(k).filter(r=>r.benihH7>0);
+  const rows=TOPAZ_SRC.map(([k,def])=>[{v:k.replace(" (bought Topaz on join day)",""),bold:true},def,{v:nf.format(g(L,k)),bold:true},P?nf.format(g(P,k)):"–",(()=>{ const b=buy(k), pb=before(k); return b.length?`${b.length} · ${rp(b.reduce((t,r)=>t+r.benihH7,0))}`:pb?`0 (${pb} bought before joining)`:"0"; })()]);
+  rows.push([{v:"Total",bold:true},"",{v:nf.format(tot(L)),bold:true},P?nf.format(tot(P)):"–",""]);
+  const inj=g(L,TOPAZ_SRC[2][0]), view=g(L,"Topaz"), purch=g(L,TOPAZ_SRC[1][0]), injB=before(TOPAZ_SRC[2][0]);
+  const kp=[{v:nf.format(tot(L)),u:`/${nf.format(L.total)}`,l:`users from the three Topaz sources last week (${pct(tot(L),L.total)}%)${P?`; ${tot(P)} the week before`:""}`,hot:true},
+    {v:nf.format(view),u:"",l:`Topaz: viewed Topaz first, then registered${P?` (${g(P,"Topaz")} before)`:""}`},
+    {v:nf.format(purch),u:"",l:`Purchasing Topaz: joined and bought in the same week${P?` (${g(P,TOPAZ_SRC[1][0])} before)`:""}`},
+    {v:nf.format(inj),u:"",l:`Injected from Toko Sawit: buyers added as users${P?` (${g(P,TOPAZ_SRC[2][0])} before)`:""}`}];
+  return {kicker:pre+"Topaz · users who came through Topaz",
+    title:`${nf.format(tot(L))} Topaz users last week${inj?`, ${inj} of them injected Toko Sawit buyers`:""}; only ${view+purch} joined through the app (${view} viewed Topaz first, ${purch} bought on joining)`,
+    rows:[{h:84,cards:[{kpiRow:kp}]},{cards:[
+      {w:.9,title:"Topaz users per week",sub:"By Topaz utm source",chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:TOPAZ_SRC.map(([k],i)=>({name:k.replace(" (bought Topaz on join day)",""),color:[CAT[0],CAT[1],"#9AA592"][i],values:W.map(w=>g(w,k))})),lblH:22}},
+      {w:1.4,title:"The three Topaz sources",sub:`Last week vs the week before${P?` (${P.label})`:""}; bought = Topaz within 7 days of joining`,table:{dense:true,colW:[22,40,10,10,18],head:["Source","Who they are","Last week","Before","Bought"],align:["l","l","r","r","l"],rows}}]}],
+    notes:[inj&&`<b>Watch:</b> ${inj} injected users are Toko Sawit buyers added in bulk, not new acquisition${injB?`; ${injB} of them had already bought Topaz before they were added`:""}. Do not count them as app growth.`,
+      `<b>${view+purch>=(P?g(P,"Topaz")+g(P,TOPAZ_SRC[1][0]):0)&&view+purch>0?"Good":"Bad"}:</b> ${view+purch} user${view+purch===1?"":"s"} joined through Topaz in the app last week (${view} after viewing Topaz, ${purch} who bought on joining)${P?`, vs ${g(P,"Topaz")+g(P,TOPAZ_SRC[1][0])} the week before`:""}. Topaz pulls very few new users into the app.`,
+      `<b>Do:</b> follow up the injected Toko Sawit buyers in the app (they already trust Topaz) and track whether they place their next order there.`].filter(Boolean)};
+}
 // Topaz seed bought by new accounts within 7 days of joining, per registration week, and what it means per new account.
 function acqTopazSpec(Q,pre){
   const L=Q.L, P=Q.P, W=Q.weeks; if(!L.buyH7) return null;
@@ -847,7 +869,7 @@ function acqNarrative(T){
   const Q=T[0].A.acq, L=Q.L, P=Q.P, d=P?L.total-P.total:0, top=Q.dSrc.filter(x=>x.d<0).sort((a,b)=>a.d-b.d)[0], ups=Q.dSrc.filter(x=>x.d>0).sort((a,b)=>b.d-a.d), extAll=Q.weeks.reduce((s,x)=>s+x.real,0);
   const D=Q.dutas, act=D.filter(x=>x.l), intD=D.filter(x=>x.internal), extD=D.filter(x=>!x.internal), lead=[...D].sort((a,b)=>b.tot-a.tot)[0];
   const topC=Q.camps[0], gainC=Q.camps[Q.camps.length-1], X={multi:false,acq:true,gaps:[],dates:Q.dates};
-  X.preSpecs=[Q.weeks.length>1&&acqOverviewSpec(Q,""),Q.P&&acqChannelSpec(Q,""),...(Q.P?acqCampaignWorkSpec(Q,""):[]),Q.P&&acqTopazSpec(Q,""),acqLtvSpec(Q,"")].filter(Boolean); X.noSummary=true;
+  X.preSpecs=[Q.weeks.length>1&&acqOverviewSpec(Q,""),Q.P&&acqChannelSpec(Q,""),...(Q.P?acqCampaignWorkSpec(Q,""):[]),acqTopazUtmSpec(Q,""),Q.P&&acqTopazSpec(Q,""),acqLtvSpec(Q,"")].filter(Boolean); X.noSummary=true;
   X.eyebrow="Farmer Acquisition"; X.title=`Duta vs Non-Duta, ${L.label}`; X.period=`Week of ${L.label} ${new Date(L.w).getFullYear()}`; X.meta=P?`vs ${P.label}`:`${nf.format(L.total)} farmers`;
   X.headline=P?`${nf.format(L.total)} farmers joined last week, ${sg(d)} (${spc(L.total,P.total)}): ${nf.format(L.under)} through Dutas (${sg(L.under-P.under)}) and ${nf.format(L.non)} without (${sg(L.non-P.non)})`:`${nf.format(L.total)} farmers joined in the week of ${L.label}`;
   X.kpis=[{v:nf.format(L.total),u:"",l:`farmers registered ${L.label}${P?`, ${sg(d)} (${spc(L.total,P.total)}) on ${P.label}`:""}`,hot:true},
