@@ -5,8 +5,9 @@ Download PPTX and Google Slides export. It is published as two claude.ai artifac
 routine:
 - "SawitPRO Sales Deck" (https://claude.ai/artifact/WFkx8cUiCoSgwT3Y5ooSEn): weekly sales and CRM review, built with
   `TITLE="SawitPRO Sales Deck" python3 deck/build.py` from the weekly exports (sales: "Smallholder Sales last four
-  weeks.csv" and "Plantation Sales last four weeks.csv"; CRM: success story and rejection reasons, last week, both
-  teams); routine every Monday 13:00 WIB.
+  weeks.csv" and "Plantation Sales last four weeks.csv"; weekly targets: "target for weekly fertilizer and sales.csv"
+  (Segment, Weekly Target, ...); CRM: success story and rejection reasons, last week, both teams, only when the user
+  uploads current ones); routine every Monday 13:00 WIB.
 - "SawitPRO Deck" (https://claude.ai/artifact/H73dmaq1yoCnzL2p2JMg5p): farmer registration review; routine every
   Tuesday 10:00 WIB (see "Weekly registration refresh" in `deck/README.md`).
 Never publish one review to the other's artifact. New analysis requests (sales, acquisition, forecasting, ...) are
@@ -15,7 +16,8 @@ added to this deck, not built as separate decks.
 ## Standing requests from the user
 - **Sales deck structure (composed):** Smallholder and Plantation are separate teams: no slide compares or sums them
   (no both-teams trend, no "Teams at a glance"; the executive summary shows each team on its own). In each team section
-  first the summary slide, the only slide that uses the 4 weeks: four deltas (sales last week vs the week before,
+  first the summary slide, the only slide that uses the 4 weeks: at the top a table (total sales last week, weekly
+  target, % of target, the week before, WoW) when the target file is uploaded, otherwise four deltas (sales last week vs the week before,
   sales vs the median of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
   median, worded "average"), a chart of total sales for the 4 weeks, the week-by-week table (no average row) and under it a "Top category"
   card (category with the most sales and with the most orders, the week before vs last week). The whole slide computes the median but

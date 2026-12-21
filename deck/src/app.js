@@ -27,7 +27,7 @@ function note(msg,err,html){ const n=document.getElementById("notice"); if(!msg)
 
 /* ================= File loading ================= */
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const ROLE_SHORT={crm:"CRM",sales:"Sales",price:"Price list",acq:"Acquisition",do:"DO pipeline"};
+const ROLE_SHORT={target:"Weekly target",crm:"CRM",sales:"Sales",price:"Price list",acq:"Acquisition",do:"DO pipeline"};
 // identifies the data the page was published with: files saved in the browser before a newer weekly refresh are set aside
 const SAMPLE_KEY=JSON.stringify((SAMPLE?.sources||[]).map(s=>[s.name,s.rows.length,JSON.stringify(s.rows[0]||{}).length]));
 const SAMPLE_SRCS=(SAMPLE?.sources||[]).map(s=>({...s,on:true,role:"auto",team:"auto"}));
@@ -75,7 +75,7 @@ function renderSources(){
   const chips=state.sources.map((d,i)=>{ const auto=detectRole(d.headers);
     return `<span class="src-chip${d.on?"":" off"}">
       <label><input type="checkbox" data-i="${i}" ${d.on?"checked":""} aria-label="Include ${esc(srcLabel(d))}"> ${esc(srcLabel(d))} <em>${nf.format(d.rows.length)}</em></label>
-      <select data-role="${i}" aria-label="Data type of ${esc(srcLabel(d))}">${["auto","crm","sales","price","acq","do"].map(r=>`<option value="${r}" ${(d.role||"auto")===r?"selected":""}>${r==="auto"?`${ROLE_SHORT[auto]} (auto)`:ROLE_SHORT[r]}</option>`).join("")}</select>
+      <select data-role="${i}" aria-label="Data type of ${esc(srcLabel(d))}">${["auto","crm","sales","target","price","acq","do"].map(r=>`<option value="${r}" ${(d.role||"auto")===r?"selected":""}>${r==="auto"?`${ROLE_SHORT[auto]} (auto)`:ROLE_SHORT[r]}</option>`).join("")}</select>
       <select data-team="${i}" aria-label="Team of ${esc(srcLabel(d))}">${["auto","Smallholder","Plantation"].map(t=>`<option value="${t}" ${(d.team||"auto")===t?"selected":""}>${t==="auto"?`${detectTeam({...d,team:"auto"})||"Team"} (auto)`:t}</option>`).join("")}</select>
       ${state.sample?"":`<button type="button" data-rm="${i}" aria-label="Remove ${esc(srcLabel(d))}">×</button>`}</span>`; }).join("");
   box.innerHTML=`<span class="lbl">${state.sample?"Sample data":"Data sources"}</span>${chips}

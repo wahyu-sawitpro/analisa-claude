@@ -811,18 +811,23 @@ function teamSpecs(A,N,pre){
       why.push(`<b>Why sales ${up?"rose":"fell"} ${pc}: ${why1}.</b> ${nums}${share>=.3?`; one order alone is ${rp(L.top)} (${Math.round(share*100)}%)`:""}.`);
       const CM=cats.map(k=>({k,a:P.cat.get(k)||0,b:L.cat.get(k)||0})).map(x=>({...x,d:x.b-x.a}));
       const top=CM.slice().sort((x,y)=>y.b-x.b)[0];
-      if(top&&top.b) why.push(`<b>Sold most last week: ${esc(top.k)}</b> generated ${rp(top.b)} (${Math.round(top.b/L.gmv*100)}% of last week's sales).`);
-      const fell=CM.filter(x=>x.d<0).sort((x,y)=>x.d-y.d)[0], rose=CM.filter(x=>x.d>0).sort((x,y)=>y.d-x.d)[0];
+      const fell=CM.filter(x=>x.d<0).sort((x,y)=>x.d-y.d)[0], rose0=CM.filter(x=>x.d>0).sort((x,y)=>y.d-x.d)[0], same=top&&rose0&&rose0.k===top.k, rose=same?null:rose0;
+      // the category that sold most is often also the one that rose most: then one line says both
+      if(top&&top.b) why.push(`<b>Sold most last week: ${esc(top.k)}</b> generated ${rp(top.b)} (${Math.round(top.b/L.gmv*100)}% of last week's sales)${same?`, and rose most: ${rose0.a?rp(rose0.a):"no sales"} → ${rp(rose0.b)} (+${rp(rose0.d)})`:""}.`);
       if(fell) why.push(`<b>Fell most: ${esc(fell.k)}</b> ${rp(fell.a)} → ${fell.b?rp(fell.b):"no sales"} (−${rp(-fell.d)}).`);
       if(rose) why.push(`<b>Rose most: ${esc(rose.k)}</b> ${rose.a?rp(rose.a):"no sales"} → ${rp(rose.b)} (+${rp(rose.d)}).`);
     }
+    // weeks in a row that sales moved the same way (last week vs the week before, and so on back): 3 weeks = a trend
+    const streak=(()=>{ const d=W.slice(1).map((x,i)=>Math.sign(x.gmv-W[i].gmv)); let n=0; const s=d[d.length-1]; for(let i=d.length-1;i>=0&&s&&d[i]===s;i--) n++; return n>=2?` · ${n===2?"2nd":n===3?"3rd":n+"th"} weekly ${s<0?"fall":"rise"} in a row`:""; })();
     S.push({kicker:pre+"Sales trend · last 4 weeks",title:`${rp(L.gmv)} last week${A.lastDays<7?` (to ${fds(A.dataEnd)})`:""}: ${dPct(L.gmv,P.gmv)} vs the week before, ${dPct(L.gmv,md)} vs the ${nP}-week average; ${inv(L)} orders (${dPct(inv(L),inv(P))}, ${dPct(inv(L),mi)})`,
-      rows:[{h:60,cards:[{kpiRow:[{v:dPct(L.gmv,P.gmv),u:"",l:`Sales vs week before (${rp(P.gmv)})`,hot:true},
+      rows:[A.target&&A.target.target?{h:70,cards:[{table:{colW:[22,20,20,18,20],head:["Total sales (last week)","Weekly target","% of target","Week before","WoW"],align:["c","c","c","c","c"],
+          rows:[[{v:rp(L.gmv),bold:true},rp(A.target.target),{v:`${Math.round(L.gmv/A.target.target*100)}%`,bold:true},rp(P.gmv),{v:dPct(L.gmv,P.gmv),bold:true}]]}}]}
+        :{h:60,cards:[{kpiRow:[{v:dPct(L.gmv,P.gmv),u:"",l:`Sales vs week before (${rp(P.gmv)})`,hot:true},
         {v:dPct(L.gmv,md),u:"",l:`Sales vs ${nP}-week avg (${rp(md)})`},
         {v:dPct(inv(L),inv(P)),u:"",l:`Orders vs week before (${inv(P)})`},
         {v:dPct(inv(L),mi),u:"",l:`Orders vs ${nP}-week avg (${f1(mi)})`}]}]},
       {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:A.lastDays<7?`* Last week stops on ${fds(A.dataEnd)} (${A.lastDays} of 7 days)${A.medPriorLfl!=null?`; on the same ${A.lastDays} days: ${dPct(L.lfl,A.medPriorLfl)} vs avg`:""}`:"Weeks start on Monday; orders = unique invoices",chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
-        {w:1.2,split:[{h:178,title:"Week by week",table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
+        {w:1.2,split:[{h:178,title:"Week by week"+streak,table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
           rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(x.medOrder),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}},
           {title:"Top category",table:{colW:[16,42,42],head:["",`Week of ${fds(P.start)}`,`Last week (${fds(L.start)})`],align:["l","l","l"],
             rows:[["Most sales",...[P,L].map(w=>{ const t=[...w.cat].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${rp(t[1])}`:"–"; })],

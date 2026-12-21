@@ -82,7 +82,18 @@ const isDoList=headers=>{ const m=detectDo(headers); return !!(m.doName||m.ffb&&
 // A price list: item names and a price column, no order or quantity columns.
 const isPriceList=headers=>{ const h=headers.map(norm);
   return h.some(x=>/nama barang|item|product|produk/.test(x))&&h.some(x=>/harga|price/.test(x))&&!h.some(x=>/^qty$|quantity|order|invoice|gmv/.test(x)); };
+// A weekly target file: one row per team with its weekly sales target (and, optionally, last and previous week's sales)
+const isTargetList=h=>h.some(x=>/weekly\s*target|^target/i.test(String(x).trim()))&&h.some(x=>/segment|team|tim|divisi/i.test(String(x)));
+function targetRows(srcs){
+  const out=new Map();
+  for(const d of srcs){ const H=d.headers, col=re=>H.find(h=>re.test(String(h).trim()));
+    const seg=col(/segment|team|tim|divisi/i), tg=col(/weekly\s*target|^target/i), last=col(/last\s*week/i), prev=col(/prev|previous|week\s*before/i), wow=col(/wow/i);
+    for(const r of d.rows){ const t=teamOf(r[seg]); if(!t) continue; const n=v=>{ const x=toNum(v); return x==null||isNaN(x)?null:x; };
+      out.set(t,{target:n(r[tg]),last:last?n(r[last]):null,prev:prev?n(r[prev]):null,wow:wow?n(r[wow]):null}); } }
+  return out;
+}
 function detectRole(headers){
+  if(isTargetList(headers)) return "target";
   if(isAcqList(headers)) return "acq";
   if(isDoList(headers)) return "do";
   if(isPriceList(headers)) return "price";
@@ -91,7 +102,7 @@ function detectRole(headers){
   const crmScore=["status","reason","channel","detail","id"].filter(k=>c[k]).length;
   return salesScore>=3&&salesScore>=crmScore?"sales":"crm";
 }
-const ROLE_LABEL={crm:"CRM engagements",sales:"Sales orders",price:"Price list",acq:"Farmer acquisition",do:"DO pipeline"};
+const ROLE_LABEL={target:"Weekly targets",crm:"CRM engagements",sales:"Sales orders",price:"Price list",acq:"Farmer acquisition",do:"DO pipeline"};
 
 /* ================= Cleaning & translation ================= */
 const blank=v=>v===null||v===undefined||(typeof v==="string"&&v.trim()==="")||(typeof v==="number"&&isNaN(v));
@@ -288,6 +299,11 @@ function analyse(sources,opt={}){
   // Sales: the same order line in two uploaded files counts once
   { const seen=new Map(); for(let i=lines.length-1;i>=0;i--){ const l=lines[i], k=[l.orderNo||l.invoice,l.item,l.qty,l.gmv].join("|");
       if(l.orderNo||l.invoice){ if(seen.has(k)&&seen.get(k)!==l._src){ lines.splice(i,1); continue; } seen.set(k,l._src); } } }
+  // A category exported with a tag in front ("Affiliate TimPRO;Benih & Bibit") keeps the product part; "Benih & Bibit"
+  // is the same seed category as "Benih", so the weeks compare like for like
+  lines.forEach(l=>{ if(!l.category) return; const parts=String(l.category).split(";").map(x=>x.trim()).filter(Boolean);
+    if(parts.length>1){ l.catTag=parts.slice(0,-1).join("; "); l.category=parts[parts.length-1]; }
+    if(/^benih\s*(&|dan)\s*bibit$/i.test(l.category)) l.category="Benih"; });
   // A line exported without a product category takes the category the same item has on other lines (or, failing
   // that, the category of items that share its first words, e.g. "Benih Sawit Topaz ...")
   if(lines.some(l=>!l.category)&&lines.some(l=>l.category)){
@@ -832,10 +848,11 @@ function analyseTeams(sources){
   if(dop.length&&!acq.length){ const Q=doPipeline(dop); return [{name:"DO pipeline",A:{dop:Q,crm:[],orders:[],won:[],has:{},dates:Q.dates,gmv:0},C:null,sources:dop,left:sources.length-dop.length}]; }
   if(acq.length){ const Q=acquisition(acq); return [{name:"Farmer acquisition",A:{acq:Q,crm:[],orders:[],won:[],has:{},dates:Q.dates,gmv:0},C:null,sources:acq,left:sources.length-acq.length}]; }
   const TR=trendMode(sources), parts=new Map(), add=(t,d)=>{ if(!parts.has(t)) parts.set(t,[]); parts.get(t).push(d); };
-  const prices=[];
+  const prices=[], targets=[];
   for(const d of sources){
     const role=d.role&&d.role!=="auto"?d.role:detectRole(d.headers), col=role==="sales"&&(!d.team||d.team==="auto")?detectSales(d.headers).team:null;
     if(role==="price"){ prices.push(d); continue; }
+    if(role==="target"){ targets.push(d); continue; }
     const split=col?countBy(d.rows,r=>teamOf(r[col])):[];
     if(split.length>1){ for(const [t] of split) add(t,{...d,role,rows:d.rows.filter(r=>teamOf(r[col])===t)}); }
     else add(detectTeam(d)||"_",{...d,role});
@@ -853,6 +870,7 @@ function analyseTeams(sources){
           if(!C.crm.length) C=analyse(crm); C.mode="crm"; linkTrendCrm(A,C); } } else A=analyse(srcs);
       // stock forecast: the team's whole sales history (partial months included) against the uploaded price list
       if(prices.length&&sales.length) A.forecast=forecastStock(salesLines(sales),priceList(prices),FC_TARGET);
+      if(targets.length) A.target=targetRows(targets).get(name)||null;
       return {name:name==="_"?(A.team?A.team.replace(/s$/,""):"Team"):name,A,C,sources:srcs}; });
 }
 // A trend review is for exports that cover at least two full months and end on a full month (e.g. Jul–Sep),
