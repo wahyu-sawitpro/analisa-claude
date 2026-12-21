@@ -1094,7 +1094,8 @@ function teamSpecs(A,N,pre){
   // Fixed order in every team section (the user's request): sales vs the week before and the other sales slides,
   // then the success stories, then the rejection reasons, then everything else. The sort is stable.
   const rank=k=>{ k=k.slice(pre.length); return /^Sales trend · last 4 weeks/.test(k)?-1:/^Sales last week · vs/.test(k)?0:/^Product categories/.test(k)?.5:/^Sales /.test(k)?1:/^Success story/.test(k)?2:/^Rejection reasons|^Customer service/.test(k)?3:4; };
-  return S.map((s,i)=>[rank(s.kicker||""),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
+  // success story and rejection slides only when CRM exports were uploaded with the sales (a sales-only week skips them)
+  return S.filter(s=>A.has.crm||!/^(Success story|Rejection reasons)/.test((s.kicker||"").slice(pre.length))).map((s,i)=>[rank(s.kicker||""),i,s]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);
 }
 function teamSlides(A,N,pre,S,next){ teamSpecs(A,N,pre).forEach(sp=>S.push(panelSlide(next(),sp))); }
 

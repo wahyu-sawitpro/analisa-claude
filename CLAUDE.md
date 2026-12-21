@@ -47,6 +47,8 @@ added to this deck, not built as separate decks.
   "Pupuk"). Use this order on the "price tiers" slide and in every price-related finding or action.
 - **Price tiers are also a sales lens:** compare each tier last week vs the week before and say which tier led and
   which overtook which (e.g. "Toling outsold Grosir last week; the week before Grosir led").
+- **Success story and rejection slides only when CRM exports are uploaded with the sales**; a sales-only week (sales +
+  target files) has neither.
 - **Success story · the orders** shows: every order of Rp50M+ (if none, the top 3 orders), customers with more than one
   invoice in the week, and CRM wins whose source or discussion notes point to something other than Toling/canvassing
   (ads, social media, TikTok, referral, events) as outliers worth telling.
