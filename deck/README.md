@@ -371,3 +371,9 @@ Social media line format (user's standing format): "Some top accounts on social 
 organic that have been posted / live in the last 2 weeks, per <last checked date>:" then "• KOL: @a (35.2K views), @b
 (32.3K views)", one bullet per activity, views in K. When no post is in the last 2 weeks, the header says so and names
 the week of the latest posts instead.
+
+22 Dec 2026 run: new utm source "Topaz from TYE" (81 users created on 16 Dec by data-mesocarp, like the injected sources,
+no farm or order; not yet defined in query_farmer_meeting.sql) is treated as a bulk add (`isBulk`) and as a fourth Topaz
+source. "Channels last week" shows at most 5 sources and folds the rest into "N smaller sources". The Topaz seed slide has
+its own wording when no new account bought Topaz. The overview "What to do" also asks for new social posts with a UTM
+when organic-content.json has none in the last 2 weeks.
