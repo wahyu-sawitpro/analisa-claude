@@ -44,9 +44,22 @@ def main():
     if "--csv" in sys.argv:  # a local export the user sent in chat, newer than the one in the repo
         path = pathlib.Path(sys.argv[sys.argv.index("--csv") + 1])
         r = subprocess.CompletedProcess([], 0, path.read_text(encoding="utf-8-sig"), ""); ref = f"local file {path.name}"
+    misnamed = None
+    if "--csv" not in sys.argv:  # the register export uploaded under the target file's name: use it when its data is newer
+        t = git("show", f"origin/main:{TARGET}")
+        if not t.returncode and t.stdout.lstrip("\ufeff").startswith("minggu_register"):
+            def last_join(txt):
+                rr = list(csv.reader(io.StringIO(txt.lstrip("\ufeff"))))
+                j = rr[0].index("join_date_farmer")
+                ds = [dt.datetime.strptime(x[j].split(",")[0].strip(), "%d/%m/%Y") for x in rr[1:] if len(x) > j and x[j].strip()]
+                return max(ds) if ds else dt.datetime.min
+            misnamed = "origin/main"
+            ct = lambda f: int(git("log", "-1", "--format=%ct", "origin/main", "--", f).stdout.strip() or 0)
+            if r.returncode or last_join(t.stdout) > last_join(r.stdout) or (last_join(t.stdout) == last_join(r.stdout) and ct(TARGET) > ct(CSV)):
+                r = t; ref = f"origin/main ({TARGET}, a farmer register export uploaded under the target file's name)"
     if r.returncode:
         print(json.dumps({"status": "missing", "file": CSV})); return 2
-    commit = ref + ("" if ref.startswith("local file") else " " + git("log", "-1", "--format=%h %ci", ref, "--", CSV).stdout.strip())
+    commit = ref + ("" if ref.startswith("local file") else " " + git("log", "-1", "--format=%h %ci", ref.split(" ")[0], "--", TARGET if TARGET in ref else CSV).stdout.strip())
     rows = list(csv.reader(io.StringIO(r.stdout.lstrip("﻿"))))
     H, body = rows[0], [x + [""] * (len(rows[0]) - len(x)) for x in rows[1:] if any(v.strip() for v in x)]
     I = {k: i for i, k in enumerate(H)}
@@ -69,7 +82,9 @@ def main():
     oc = git("show", "origin/main:deck/src/organic-content.json")
     if not oc.returncode:
         try:  # tolerate a trailing comma left by a hand edit on GitHub
-            posts = json.loads(re.sub(r",\s*([\]}])", r"\1", oc.stdout))
+            fixed = re.sub(r"}(\s*\n\s*){", r"},\1{", oc.stdout)  # a missing comma between two lines
+            posts = json.loads(re.sub(r",\s*([\]}])", r"\1", fixed))
+            if fixed != oc.stdout: info["organic_content_note"] = "origin/main copy had a missing comma between posts; read with the comma added"
             (ROOT / "deck/src/organic-content.json").write_text("[\n" + ",\n".join("  " + json.dumps(x, ensure_ascii=False) for x in posts) + "\n]\n")
         except ValueError:
             info["organic_content"] = "origin/main copy is not valid JSON; kept the local file"
@@ -89,8 +104,13 @@ def main():
         if "referral_utm" in I: y[I["referral_utm"]] = y[I["referral_utm"]][:40]
         hashed.append({k: (y[i] or None) for i, k in enumerate(H)})
     # the target file (aggregate numbers only): added as a second source when present
-    tg = git("show", f"{ref}:{TARGET}")
-    if tg.returncode: tg = git("show", f"origin/main:{TARGET}")
+    tg = git("show", f"origin/main:{TARGET}")
+    if not tg.returncode and not tg.stdout.lstrip("\ufeff").startswith("total_farmer"):
+        # the target file was overwritten (e.g. by a register export): use its last version that holds the target
+        for c in git("log", "--format=%h", "origin/main", "--", TARGET).stdout.split():
+            t = git("show", f"{c}:{TARGET}")
+            if not t.returncode and t.stdout.lstrip("\ufeff").startswith("total_farmer"):
+                tg = t; info["target_note"] = f"{TARGET} on main is not a target file; used its version from commit {c}"; break
     extra = []
     if not tg.returncode:
         lr = list(csv.reader(io.StringIO(tg.stdout.lstrip("\ufeff"))))

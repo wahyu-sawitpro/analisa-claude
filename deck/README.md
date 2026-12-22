@@ -377,3 +377,8 @@ no farm or order; not yet defined in query_farmer_meeting.sql) is treated as a b
 source. "Channels last week" shows at most 5 sources and folds the rest into "N smaller sources". The Topaz seed slide has
 its own wording when no new account bought Topaz. The overview "What to do" also asks for new social posts with a UTM
 when organic-content.json has none in the last 2 weeks.
+22 Dec 2026, second upload: the weekly script tolerates two upload slips. (1) When "Target for weekly farmer.csv" on main
+holds a farmer register export, it is used as the register (when its data or upload is newer) and the target numbers
+come from that file's last version that starts with `total_farmer`. (2) A missing comma between two posts in
+organic-content.json is added when reading. The TYE batch may be named "Topaz from TYE" or "Injected Topaz from TYE".
+The Other channel slide says "no lift" when users per day after the posts are below the days before.
