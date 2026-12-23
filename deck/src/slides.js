@@ -799,23 +799,16 @@ function acqWeeklyChart(Q,w=1){ const W=Q.weeks, {med:avg}=acqPrior(Q);
 // Channels breakdown and successful content format: the channel chart and table, the social media posts of the last
 // 2 weeks, and which content format (activity in organic-content.json) gets the most views per post.
 function acqChannelFormatSpec(Q,pre){
-  const L=Q.L, P=Q.P, end=L.w+7*864e5, all=(typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).map(c=>({...c,t:+new Date(c.date+"T12:00:00")})).filter(c=>isFinite(c.t)&&c.t<end&&c.views>0);
-  const kv=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(v), chk=socialChecked();
+  const L=Q.L, P=Q.P, kv=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(v), chk=socialChecked();
   const two=acqSocial2w(Q), posts=(two.length?two:acqSocialLatest(Q).posts).slice(0,5);
-  const fm=new Map(); all.forEach(c=>{ const k=c.activity||c.platform||"Other", o=fm.get(k)||{k,n:0,v:0,acc:new Set(),best:null}; o.n++; o.v+=c.views; o.acc.add(c.account); if(!o.best||c.views>o.best.views) o.best=c; fm.set(k,o); });
-  const F=[...fm.values()].map(o=>({...o,avg:o.v/o.n})).sort((a,b)=>b.avg-a.avg), first=all.length?fds(new Date(Math.min(...all.map(c=>c.t)))):"–";
-  const oth=L.src.get("Other channel")||0, othP=P?P.src.get("Other channel")||0:0, ch=[...L.src].filter(([k,v])=>v&&!isBulk(k)).sort((a,b)=>b[1]-a[1]);
-  const lead=ch[0], best=F[0], second=F[1];
-  const postCard={w:1,title:two.length?"Social media, last 2 weeks":"Social media, latest posts",sub:`No UTM: counted under Other channel${chk?`; views as of ${fds(chk)}`:""}`,table:{dense:true,colW:[14,36,32,18],head:["Date","Account","Format","Views"],align:["l","l","l","r"],
-    rows:posts.length?posts.map(c=>[fds(new Date(c.t)),`@${c.account}`,c.activity||c.platform,{v:kv(c.views),bold:true}]):[["No post listed","","",""]]}};
-  const fmtCard={w:1,title:"Which content format works",sub:`All posts listed since ${first}, by format; most views per post first`,table:{dense:true,colW:[37,9,12,13,29],head:["Format","Posts","Views","Per post","Best post"],align:["l","r","r","r","l"],
-    rows:F.length?F.map((o,i)=>[{v:o.k,bold:i===0},String(o.n),kv(o.v),{v:kv(Math.round(o.avg)),bold:true},`@${o.best.account} (${kv(o.best.views)})`]):[["No post listed","","","",""]]}};
+  const oth=L.src.get("Other channel")||0, othP=P?P.src.get("Other channel")||0:0, ch=[...L.src].filter(([k,v])=>v&&!isBulk(k)).sort((a,b)=>b[1]-a[1]), lead=ch[0];
+  const postCard={w:1,title:two.length?"Social media, last 2 weeks":"Social media, latest posts",sub:`No UTM: counted under Other channel${chk?`; views as of ${fds(chk)}`:""}`,table:{dense:true,colW:[14,30,20,18,18],head:["Date","Account","Activity","Platform","Views"],align:["l","l","l","l","r"],
+    rows:posts.length?posts.map(c=>[fds(new Date(c.t)),`@${c.account}`,c.activity||"–",c.platform||"–",{v:kv(c.views),bold:true}]):[["No post listed","","","",""]]}};
   const notes=[lead&&`<b>Channels:</b> ${lead[0]} brought the most new farmers (${nf.format(lead[1])}, ${pct(lead[1],L.total)}%)${/other channel/i.test(lead[0])&&P?`, ${oth>=othP?"up":"down"} from ${nf.format(othP)} the week before`:""}; paid channels together brought ${nf.format(ch.filter(([k])=>/google ads|meta|identified/i.test(k)).reduce((t,[,v])=>t+v,0))}.`,
-      best&&`<b>Content format:</b> ${best.k} gets the most views per post (${kv(Math.round(best.avg))} over ${best.n} post${best.n===1?"":"s"})${second?`, vs ${kv(Math.round(second.avg))} for ${second.k}`:""}; best post @${best.best.account} (${kv(best.best.views)}). ${two.length?`${two.length} post${two.length===1?"":"s"} in the last 2 weeks.`:"No post in the last 2 weeks."}`,
-      `<b>Do:</b> post more ${best?best.k:"social"} content and put a UTM link on every post, so Other channel users can be traced back to the post.`].filter(Boolean);
+    posts.length&&`<b>Social media:</b> ${two.length?`${two.length} post${two.length===1?"":"s"} in the last 2 weeks, ${kv(two.reduce((t,c)=>t+c.views,0))} views in all`:"no post in the last 2 weeks"}; these might help Other channel / organic, but without a UTM the link can't be traced.`].filter(Boolean);
   return {kicker:pre+"Acquisition · channels breakdown and content",notesH:28+18*notes.length,
     title:"Channels breakdown and successful content format",
-    rows:[{cards:[acqWeeklyChart(Q,1.05),acqChannelTable(Q)]},{h:104+24*Math.max(1,posts.length,F.length),cards:[postCard,fmtCard]}],
+    rows:[{cards:[acqWeeklyChart(Q,1.05),acqChannelTable(Q)]},{h:104+24*Math.max(1,posts.length),cards:[postCard]}],
     notes};
 }
 function acqOverviewSpec(Q,pre){

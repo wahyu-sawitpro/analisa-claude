@@ -387,3 +387,5 @@ Slide 3 (after the overview), "Channels breakdown and successful content format"
 latest week) and "Which content format works": all posts in organic-content.json up to last week grouped by `activity`,
 with posts, views, views per post and the best post; the yellow box names the leading channel and the format with the
 most views per post.
+Slide 3 now holds only "Users per week, by channel", "Channels last week" and the social media posts (last 2 weeks,
+else the latest; date, account, activity, platform, views); the content-format table was removed at the user's request.
