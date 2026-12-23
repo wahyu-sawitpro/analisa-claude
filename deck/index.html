@@ -2331,6 +2331,33 @@ function acqChannelNotes(Q){
     byN[0]&&`<b>Good:</b> ${byN.slice(0,3).map(c=>`${c.k} ${sg(c.d)}`).join(", ")}${byR[0]?`; fastest ${byR[0].k} +${Math.round(byR[0].r*100)}%`:""}${fresh.length?`; new: ${fresh.map(c=>c.k).join(", ")}`:""}.`,
     (()=>{ const z=ch.filter(c=>!c.l&&c.p).sort((a,b)=>b.p-a.p); return z.length?`<b>Bad:</b> no users last week from ${z.slice(0,2).map(c=>`${c.k} (${c.p} before)`).join(", ")}${z.length>2?` and ${z.length-2} more`:""}.`:null; })()].filter(Boolean);
 }
+// "Users per week, by channel": stacked columns, channels under 3% of all users folded into "Smaller sources".
+function acqWeeklyChart(Q,w=1){ const W=Q.weeks, {med:avg}=acqPrior(Q);
+  return {w,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
+    chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:(()=>{ const ks=Q.srcs.filter(k=>W.some(w=>w.src.get(k))), tot=k=>W.reduce((t,w)=>t+(w.src.get(k)||0),0), big=ks.filter(k=>tot(k)>=W.reduce((t,w)=>t+w.total,0)*.03), small=ks.filter(k=>!big.includes(k));
+      return [...big.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}}; }
+// Channels breakdown and successful content format: the channel chart and table, the social media posts of the last
+// 2 weeks, and which content format (activity in organic-content.json) gets the most views per post.
+function acqChannelFormatSpec(Q,pre){
+  const L=Q.L, P=Q.P, end=L.w+7*864e5, all=(typeof ORGANIC_CONTENT!=="undefined"?ORGANIC_CONTENT:[]).map(c=>({...c,t:+new Date(c.date+"T12:00:00")})).filter(c=>isFinite(c.t)&&c.t<end&&c.views>0);
+  const kv=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(v), chk=socialChecked();
+  const two=acqSocial2w(Q), posts=(two.length?two:acqSocialLatest(Q).posts).slice(0,5);
+  const fm=new Map(); all.forEach(c=>{ const k=c.activity||c.platform||"Other", o=fm.get(k)||{k,n:0,v:0,acc:new Set(),best:null}; o.n++; o.v+=c.views; o.acc.add(c.account); if(!o.best||c.views>o.best.views) o.best=c; fm.set(k,o); });
+  const F=[...fm.values()].map(o=>({...o,avg:o.v/o.n})).sort((a,b)=>b.avg-a.avg), first=all.length?fds(new Date(Math.min(...all.map(c=>c.t)))):"–";
+  const oth=L.src.get("Other channel")||0, othP=P?P.src.get("Other channel")||0:0, ch=[...L.src].filter(([k,v])=>v&&!isBulk(k)).sort((a,b)=>b[1]-a[1]);
+  const lead=ch[0], best=F[0], second=F[1];
+  const postCard={w:1,title:two.length?"Social media, last 2 weeks":"Social media, latest posts",sub:`No UTM: counted under Other channel${chk?`; views as of ${fds(chk)}`:""}`,table:{dense:true,colW:[14,36,32,18],head:["Date","Account","Format","Views"],align:["l","l","l","r"],
+    rows:posts.length?posts.map(c=>[fds(new Date(c.t)),`@${c.account}`,c.activity||c.platform,{v:kv(c.views),bold:true}]):[["No post listed","","",""]]}};
+  const fmtCard={w:1,title:"Which content format works",sub:`All posts listed since ${first}, by format; most views per post first`,table:{dense:true,colW:[37,9,12,13,29],head:["Format","Posts","Views","Per post","Best post"],align:["l","r","r","r","l"],
+    rows:F.length?F.map((o,i)=>[{v:o.k,bold:i===0},String(o.n),kv(o.v),{v:kv(Math.round(o.avg)),bold:true},`@${o.best.account} (${kv(o.best.views)})`]):[["No post listed","","","",""]]}};
+  const notes=[lead&&`<b>Channels:</b> ${lead[0]} brought the most new farmers (${nf.format(lead[1])}, ${pct(lead[1],L.total)}%)${/other channel/i.test(lead[0])&&P?`, ${oth>=othP?"up":"down"} from ${nf.format(othP)} the week before`:""}; paid channels together brought ${nf.format(ch.filter(([k])=>/google ads|meta|identified/i.test(k)).reduce((t,[,v])=>t+v,0))}.`,
+      best&&`<b>Content format:</b> ${best.k} gets the most views per post (${kv(Math.round(best.avg))} over ${best.n} post${best.n===1?"":"s"})${second?`, vs ${kv(Math.round(second.avg))} for ${second.k}`:""}; best post @${best.best.account} (${kv(best.best.views)}). ${two.length?`${two.length} post${two.length===1?"":"s"} in the last 2 weeks.`:"No post in the last 2 weeks."}`,
+      `<b>Do:</b> post more ${best?best.k:"social"} content and put a UTM link on every post, so Other channel users can be traced back to the post.`].filter(Boolean);
+  return {kicker:pre+"Acquisition · channels breakdown and content",notesH:28+18*notes.length,
+    title:"Channels breakdown and successful content format",
+    rows:[{cards:[acqWeeklyChart(Q,1.05),acqChannelTable(Q)]},{h:104+24*Math.max(1,posts.length,F.length),cards:[postCard,fmtCard]}],
+    notes};
+}
 function acqOverviewSpec(Q,pre){
   const L=Q.L, P=Q.P, W=Q.weeks, {weeks:pr,med:avg}=acqPrior(Q), d=P?L.total-P.total:0;
   const own=L.roles?.get("Estate owner")||0, ownP=P?.roles?.get("Estate owner")||0, chs=[...L.src].filter(([,v])=>v).sort((a,b)=>b[1]-a[1]);
@@ -2358,10 +2385,7 @@ function acqOverviewSpec(Q,pre){
   return {kicker:pre+"Acquisition · last week at a glance",notesH:24+18*story.length,
     title:T&&T.weekly?`${nf.format(L.total)} farmers acquired last week${P?` (${spc(L.total,P.total)} WoW)`:""}, only ${(L.total/T.weekly*100).toFixed(1)}% of the ${nf.format(T.weekly)} weekly target`:`${nf.format(L.total)} users acquired last week: ${P?`${sg(d)} (${spc(L.total,P.total)}) vs the week before`:""}`,
     rows:[...(tCards?[{h:108,cards:tCards}]:[]),
-      {cards:[{w:1,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
-        chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:(()=>{ const ks=Q.srcs.filter(k=>W.some(w=>w.src.get(k))), tot=k=>W.reduce((t,w)=>t+(w.src.get(k)||0),0), big=ks.filter(k=>tot(k)>=W.reduce((t,w)=>t+w.total,0)*.03), small=ks.filter(k=>!big.includes(k));
-          return [...big.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}},
-        acqChannelTable(Q)]}],
+      {cards:[acqWeeklyChart(Q),acqChannelTable(Q)]}],
     notes:story};
 
 }
@@ -2430,7 +2454,7 @@ function acqNarrative(T){
   const Q=T[0].A.acq, L=Q.L, P=Q.P, d=P?L.total-P.total:0, top=Q.dSrc.filter(x=>x.d<0).sort((a,b)=>a.d-b.d)[0], ups=Q.dSrc.filter(x=>x.d>0).sort((a,b)=>b.d-a.d), extAll=Q.weeks.reduce((s,x)=>s+x.real,0);
   const D=Q.dutas, act=D.filter(x=>x.l), intD=D.filter(x=>x.internal), extD=D.filter(x=>!x.internal), lead=[...D].sort((a,b)=>b.tot-a.tot)[0];
   const topC=Q.camps[0], gainC=Q.camps[Q.camps.length-1], X={multi:false,acq:true,gaps:[],dates:Q.dates};
-  X.preSpecs=[Q.weeks.length>1&&acqOverviewSpec(Q,""),Q.P&&acqChannelSpec(Q,""),...(Q.P?acqCampaignWorkSpec(Q,""):[]),acqTopazUtmSpec(Q,""),Q.P&&acqTopazSpec(Q,""),acqLtvSpec(Q,"")].filter(Boolean); X.noSummary=true;
+  X.preSpecs=[Q.weeks.length>1&&acqOverviewSpec(Q,""),Q.weeks.length>1&&acqChannelFormatSpec(Q,""),Q.P&&acqChannelSpec(Q,""),...(Q.P?acqCampaignWorkSpec(Q,""):[]),acqTopazUtmSpec(Q,""),Q.P&&acqTopazSpec(Q,""),acqLtvSpec(Q,"")].filter(Boolean); X.noSummary=true;
   X.eyebrow="Farmer Acquisition"; X.title=`Duta vs Non-Duta, ${L.label}`; X.period=`Week of ${L.label} ${new Date(L.w).getFullYear()}`; X.meta=P?`vs ${P.label}`:`${nf.format(L.total)} farmers`;
   X.headline=P?`${nf.format(L.total)} farmers joined last week, ${sg(d)} (${spc(L.total,P.total)}): ${nf.format(L.under)} through Dutas (${sg(L.under-P.under)}) and ${nf.format(L.non)} without (${sg(L.non-P.non)})`:`${nf.format(L.total)} farmers joined in the week of ${L.label}`;
   X.kpis=[{v:nf.format(L.total),u:"",l:`farmers registered ${L.label}${P?`, ${sg(d)} (${spc(L.total,P.total)}) on ${P.label}`:""}`,hot:true},

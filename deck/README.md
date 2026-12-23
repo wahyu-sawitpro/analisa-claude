@@ -382,3 +382,8 @@ holds a farmer register export, it is used as the register (when its data or upl
 come from that file's last version that starts with `total_farmer`. (2) A missing comma between two posts in
 organic-content.json is added when reading. The TYE batch may be named "Topaz from TYE" or "Injected Topaz from TYE".
 The Other channel slide says "no lift" when users per day after the posts are below the days before.
+Slide 3 (after the overview), "Channels breakdown and successful content format": the "Users per week, by channel" chart
+(`acqWeeklyChart`, shared with the overview), "Channels last week", the social media posts of the last 2 weeks (else the
+latest week) and "Which content format works": all posts in organic-content.json up to last week grouped by `activity`,
+with posts, views, views per post and the best post; the yellow box names the leading channel and the format with the
+most views per post.
