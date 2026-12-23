@@ -389,3 +389,7 @@ with posts, views, views per post and the best post; the yellow box names the le
 most views per post.
 Slide 3 now holds only "Users per week, by channel", "Channels last week" and the social media posts (last 2 weeks,
 else the latest; date, account, activity, platform, views); the content-format table was removed at the user's request.
+Yellow boxes are narrative (user request, 23 Dec): `acqNarr(Q,topic)` gives each acquisition slide the big picture
+from `acqFacts` (weeks with Google Ads ≥100 users vs after: users, Other channel, buyers H+7, Topaz buyers, 50+ ha,
+farm completion, social posts per week) instead of "X last week vs Y the week before" lines; a slide falls back to its
+own notes when that pattern is not in the data.
