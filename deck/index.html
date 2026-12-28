@@ -578,7 +578,8 @@ function analyse(sources,opt={}){
   // is the same seed category as "Benih", so the weeks compare like for like
   lines.forEach(l=>{ if(!l.category) return; const parts=String(l.category).split(";").map(x=>x.trim()).filter(Boolean);
     if(parts.length>1){ l.catTag=parts.slice(0,-1).join("; "); l.category=parts[parts.length-1]; }
-    if(/^benih\s*(&|dan)\s*bibit$/i.test(l.category)) l.category="Benih"; });
+    if(/^benih\s*(&|dan)\s*bibit$/i.test(l.category)) l.category="Benih";
+    if(/^(toling|tokling)$/i.test(l.category)) l.category="Toko Keliling"; });
   // A line exported without a product category takes the category the same item has on other lines (or, failing
   // that, the category of items that share its first words, e.g. "Benih Sawit Topaz ...")
   if(lines.some(l=>!l.category)&&lines.some(l=>l.category)){
@@ -993,10 +994,10 @@ const purposeLabel=v=>{ const c=clean(v); if(!c) return null; const m=PURPOSE_EN
 const respLabel=v=>{ const m=RESP_EN.find(([re])=>re.test(v||"")); return m?m[1]:clean(v); };
 const barrierOf=r=>[r.reason||(r.reasonRaw&&trReason(r.reasonRaw))||STILL_INQ,r.respRaw&&respLabel(r.respRaw)].filter(Boolean).join(" · ");
 // SawitPRO price tiers (product_cat), cheapest to most expensive, as the user defined them:
-// Khusus Petani (farmer price, close to the subsidised price), Toling (mobile shop: sells at set stops, so the
+// Khusus Petani (farmer price, close to the subsidised price), Toko Keliling (mobile shop: sells at set stops, so the
 // customer pays no shipping), Grosir (wholesale) and Retail (the standard app price).
 const PRICE_TIERS=[["Khusus Petani",/khusus\s*petani|\bhkp\b/i,"Farmer price, close to the subsidised price"],
-  ["Toling",/toling|toko\s*keliling|tokling/i,"Mobile shop at set stops; no shipping for the customer"],
+  ["Toko Keliling",/toling|toko\s*keliling|tokling/i,"Mobile shop at set stops; no shipping for the customer"],
   ["Grosir",/grosir/i,"Wholesale, for shops and bulk buyers"],["Retail",/^pupuk(\s*sawitpro)?$|retail|eceran/i,"Standard app price"]];
 const priceTierOf=c=>{ const t=PRICE_TIERS.find(([,re])=>re.test(String(c||"").trim())); return t?t[0]:null; };
 function priceTiers(L){
@@ -1179,7 +1180,7 @@ let FC_END=null;
 const FC_AREAS=[["Riau",/^riau$/],["Sumatera Utara",/^sumatera utara$|^sumut$/],["Sumatera Selatan",/^sumatera selatan$|^sumsel$|^lampung$|^jambi$|^bengkulu$/]];
 const FC_AREA_NOTE={"Sumatera Selatan":"incl. Lampung, Jambi, Bengkulu"};
 const areaOf=p=>{ const s=norm(p); const a=FC_AREAS.find(([,re])=>re.test(s)); return a?a[0]:null; };
-// Price tier from the sales product category: Pupuk = reguler, Grosir = grosir, Toling = toko keliling, Khusus Petani.
+// Price tier from the sales product category: Pupuk = reguler, Grosir = grosir, Toko Keliling = toko keliling, Khusus Petani.
 const tierOf=c=>{ const s=norm(c); return /grosir/.test(s)?"Grosir":/toling|toko keliling/.test(s)?"Toko Keliling":/khusus petani/.test(s)?"Khusus Petani":"Reguler"; };
 const skuKey=n=>norm(String(n||"").replace(/\((grosir|khusus petani|toko keliling)\)/ig,"")).replace(/\s*kg\b/g,"kg");
 const skuName=n=>clean(String(n||"").replace(/\s*\((grosir|khusus petani|toko keliling)\)/ig,""));
@@ -2331,7 +2332,7 @@ function teamSpecs(A,N,pre){
         {w:1,title:"Sales by customer location",sub:"Regency or city; customers in grey",chart:{type:"hbar",items:R.slice(0,6).map(x=>({k:x.k,v:x.g,r:`${new Set(x.os.map(o=>o.ph||o.nk||o.no)).size} cust.`})),fmt:rpM}},
         {w:1.3,title:"Who the buyers are",sub:"Share of the week's sales, %",chart:{type:"stack100",rows}}]}],notes});
     // Which orders make the story: every order of Rp50M+ (else the top 3), customers with more than one invoice this
-    // week, and CRM successes that came from an interesting source (ads, social media, referral...) rather than Toling.
+    // week, and CRM successes that came from an interesting source (ads, social media, referral...) rather than Toko Keliling.
     const ckey=o=>o.ph||o.nk||null, BIG=50e6, big=O.filter(o=>o.gmv>=BIG), main=(big.length?big:O.slice(0,3)).slice(0,6);
     const multi=(()=>{ const m=new Map(); O.forEach(o=>{ const k=ckey(o); if(k) (m.get(k)||m.set(k,[]).get(k)).push(o); }); const dup=os=>(A.dupOrders||[]).some(g=>g.length===os.length&&g.every(o=>os.includes(o))); // same day, products and amount: a possible double entry, not a repeat buyer
       return [...m.values()].filter(os=>os.length>=2&&!dup(os)).sort((a,b)=>sumG(b)-sumG(a)); })();
@@ -2374,14 +2375,14 @@ function teamSpecs(A,N,pre){
     const altNote=alt.length?`<b>${esc(andList(alt))} ${alt.length>1?"sell":"sells"} every other week</b> (${W.filter(x=>altG(x)>0).map(x=>`${fds(x.start)} ${rp(altG(x))}`).join(", ")}; nothing in the weeks between), so last week was an off week. Without ${alt.length>1?"them":"it"}: ${rp(P.gmv-altG(P))} → ${rp(L.gmv)} (${dPct(L.gmv,P.gmv-altG(P))}). If the cycle holds, the next ${alt.length>1?"orders are":"order is"} due this week; confirm ${alt.length>1?"them":"it"} with the accounts.`:null;
     // The team's summary slide: the only place that compares with the earlier weeks (the slides after it compare
     // last week with the week before only). Orders = unique invoices.
-    const md=A.medPrior, mi=A.medPriorInv, inv=x=>x.invoices, f1=v=>Math.round(v*10)/10;
+    const md=A.avgPrior, mi=A.avgPriorInv, inv=x=>x.invoices, f1=v=>Math.round(v*10)/10;
     // Why sales moved, last week vs the week before: a few short lines a reader gets at once (the main driver,
     // customers, the category that led each week). Keep it short; no long analysis on this slide.
     const why=[], dG=L.gmv-P.gmv;
     if(dG){
       // 1) why sales moved (orders and the average order, which is the median order value); 2) the category that sold
       // most last week and its share; 3) the category that fell most; 4) the category that rose most (by sales)
-      const aP=P.medOrder, aL=L.medOrder, up=dG>0, oUp=inv(L)>inv(P), oSame=inv(L)===inv(P);
+      const aP=inv(P)?P.gmv/inv(P):0, aL=inv(L)?L.gmv/inv(L):0, up=dG>0, oUp=inv(L)>inv(P), oSame=inv(L)===inv(P);
       const pc=dPct(L.gmv,P.gmv).replace(/^[+−]/,""), nums=`Orders ${inv(P)} → ${inv(L)}, average order ${rp(aP)} → ${rp(aL)}`;
       const why1=up&&!oUp&&!oSame?"fewer orders, but much bigger ones (bulk buying)":!up&&oUp?"more orders, but each was smaller"
         :up&&aL<aP?"many more orders, though each was smaller":up?"more orders, and bigger ones"
@@ -2411,12 +2412,9 @@ function teamSpecs(A,N,pre){
         {v:dPct(L.gmv,md),u:"",l:`Sales vs ${nP}-week avg (${rp(md)})`},
         {v:dPct(inv(L),inv(P)),u:"",l:`Orders vs week before (${inv(P)})`},
         {v:dPct(inv(L),mi),u:"",l:`Orders vs ${nP}-week avg (${f1(mi)})`}]}]},
-      {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:A.lastDays<7?`* Last week stops on ${fds(A.dataEnd)} (${A.lastDays} of 7 days)${A.medPriorLfl!=null?`; on the same ${A.lastDays} days: ${dPct(L.lfl,A.medPriorLfl)} vs avg`:""}`:"Weeks start on Monday; orders = unique invoices",chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
-        {w:1.2,split:[{h:178,title:"Week by week"+streak,table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
-          rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(x.medOrder),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}},
-          {title:"Top category",table:{colW:[16,42,42],head:["",`Week of ${fds(P.start)}`,`Last week (${fds(L.start)})`],align:["l","l","l"],
-            rows:[["Most sales",...[P,L].map(w=>{ const t=[...w.cat].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${rp(t[1])}`:"–"; })],
-              ["Most orders",...[P,L].map(w=>{ const t=[...w.catOrders].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${t[1]} order${t[1]===1?"":"s"}`:"–"; })]].map(r=>[{v:r[0],bold:true},r[1],{v:r[2],bold:true}])}}]}]}],
+      {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:A.lastDays<7?`* Last week stops on ${fds(A.dataEnd)} (${A.lastDays} of 7 days)${A.avgPriorLfl!=null?`; on the same ${A.lastDays} days: ${dPct(L.lfl,A.avgPriorLfl)} vs avg`:""}`:"Weeks start on Monday; orders = unique invoices",chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
+        {w:1.2,title:"Week by week"+streak,table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
+          rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(inv(x)?x.gmv/inv(x):0),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}}]}],
       notes:[...why,
         preNote
         ].filter(Boolean)});
@@ -2518,12 +2516,12 @@ function teamSpecs(A,N,pre){
     if(A.byCat.length) cards.push({w:1.1,title:"Sales by product category",sub:"“product_cat”; orders under each column",chart:{type:"column",cats:A.byCat.slice(0,6).map(x=>`${x.k}\n${pl(x.orders,"order")}`),series:[{name:"Sales",color:CAT[2],values:A.byCat.slice(0,6).map(x=>x.gmv)}],fmt:rpM,lblH:46},foot:N.catLine||null});
     cards.push({w:.85,kpis:k3});
     S.push({kicker:pre+`${N.sk} · what sold`,title:N.soldTitle,rows:[{cards}]});
-    // price tiers, cheapest to most expensive (Khusus Petani, Toling, Grosir, Retail)
+    // price tiers, cheapest to most expensive (Khusus Petani, Toko Keliling, Grosir, Retail)
     const PT=A.tiers;
     if(PT&&(PT.rows.length>=2||PT.gmv>=A.gmv*.5)){
       const R=PT.rows, top=R.slice().sort((a,b)=>b.gmv-a.gmv)[0], C=PT.cmp, cp=k=>C&&C.prices.find(p=>p.k===k), rt=R.find(r=>r.k==="Retail");
       // last week vs the week before, per tier (all four tiers, so a tier that dropped to zero still shows)
-      const W=A.wow, TN=["Khusus Petani","Toling","Grosir","Retail"], pv=k=>W?W.p.tier.get(k)||0:0, cv=k=>W?W.c.tier.get(k)||0:(R.find(r=>r.k===k)||{}).gmv||0;
+      const W=A.wow, TN=["Khusus Petani","Toko Keliling","Grosir","Retail"], pv=k=>W?W.p.tier.get(k)||0:0, cv=k=>W?W.c.tier.get(k)||0:(R.find(r=>r.k===k)||{}).gmv||0;
       const TT=TN.filter(k=>cv(k)||pv(k)), lead=k=>TT.slice().sort((a,b)=>k(b)-k(a))[0], cL=lead(cv), pL=W?lead(pv):null;
       const shift=W&&cL&&pL&&cL!==pL?`${cL} outsold ${pL} last week (${rp(cv(cL))} vs ${rp(cv(pL))}); the week before ${pL} led (${rp(pv(pL))} vs ${rp(pv(cL))})`
         :W&&cL?`${cL} led both weeks (${rp(pv(cL))} → ${rp(cv(cL))})${TT.length>1?`; ${TT.filter(k=>k!==cL).map(k=>`${k} ${rp(pv(k))} → ${rp(cv(k))}`).join(", ")}`:""}`:null;
@@ -2535,10 +2533,10 @@ function teamSpecs(A,N,pre){
           {w:1.25,title:"The tiers, cheapest to most expensive",sub:C?`Avg price = average price per unit of ${C.item}, before shipping, this week`:"Last week",
             table:{colW:[13,27,8,8,12,...(W?[12]:[]),...(C?[12]:[])],head:["Tier","What it is","Orders","Cust.","Sales",...(W?["Week before"]:[]),...(C?["Avg price"]:[])],align:["l","l","r","r","r","r","r"],
               rows:TT.map(k=>{ const r=R.find(x=>x.k===k)||{orders:0,cust:0,desc:PRICE_TIERS.find(t=>t[0]===k)[2]}; return [{v:k,bold:true},r.desc,String(r.orders),String(r.cust),rp(cv(k)),...(W?[rp(pv(k))]:[]),...(C?[cp(k)?rp(cp(k).avg):"–"]:[])]; })}}]}],
-        notes:[W&&TT.length>1&&`<b>Tier mix:</b> ${TT.map(k=>`${k} ${pct(pv(k),W.p.gmv)}% → ${pct(cv(k),W.c.gmv)}%`).join(", ")} of sales (week before → last week).`,`<b>Tier order, cheapest to most expensive:</b> Khusus Petani (farmer price, close to the subsidised price), Toling (mobile shop: sells at set stops, so the customer pays no shipping), Grosir (wholesale) and Retail.${PT.gmv<A.gmv*.98?` ${pct(A.gmv-PT.gmv,A.gmv)}% of sales is outside these tiers (seeds, crop protection, services).`:""}`,
+        notes:[W&&TT.length>1&&`<b>Tier mix:</b> ${TT.map(k=>`${k} ${pct(pv(k),W.p.gmv)}% → ${pct(cv(k),W.c.gmv)}%`).join(", ")} of sales (week before → last week).`,`<b>Tier order, cheapest to most expensive:</b> Khusus Petani (farmer price, close to the subsidised price), Toko Keliling (mobile shop: sells at set stops, so the customer pays no shipping), Grosir (wholesale) and Retail.${PT.gmv<A.gmv*.98?` ${pct(A.gmv-PT.gmv,A.gmv)}% of sales is outside these tiers (seeds, crop protection, services).`:""}`,
           C&&C.inverted.length&&`<b>Price check:</b> ${esc(C.item)} sold for more in ${andList(C.inverted.map(x=>x[0]))} than in ${andList(C.inverted.map(x=>x[1]))} (${C.prices.map(p=>`${p.k} ${rp(p.avg)}`).join(", ")}), against the tier order. Check the price list or the category on those orders.`,
           C&&!C.inverted.length&&`<b>Same product across tiers (${esc(C.item)}):</b> ${C.prices.map(p=>`${p.k} ${rp(p.avg)}`).join(" → ")}.`,
-          rt&&rt.farmersRetail&&`<b>${pl(rt.farmersRetail,"farmer")} bought at the Retail price.</b> Khusus Petani is cheaper for them; help them qualify (farm location, KTP) or point them to the next Toling stop.`].filter(Boolean)});
+          rt&&rt.farmersRetail&&`<b>${pl(rt.farmersRetail,"farmer")} bought at the Retail price.</b> Khusus Petani is cheaper for them; help them qualify (farm location, KTP) or point them to the next Toko Keliling stop.`].filter(Boolean)});
     }
 
   }
@@ -2581,13 +2579,13 @@ function teamSpecs(A,N,pre){
   // Rejection reasons: what the "Detail Pembahasan" notes say behind each reason
   if(A.reasonNotes&&A.reasonNotes.some(g=>g.notes)){
     const GA=A.reasonNotes.filter(g=>g.notes), G=GA.slice(0,4), all=A.reasonNotes.reduce((s,g)=>s+g.n,0), withN=A.reasonNotes.reduce((s,g)=>s+g.notes,0);
-    const NOTE_ACT={"Asked the price":"Reply with the tier price that fits (Khusus Petani for farmers, Toling where the mobile shop stops, Grosir for shops), then ask quantity and timing",
+    const NOTE_ACT={"Asked the price":"Reply with the tier price that fits (Khusus Petani for farmers, Toko Keliling where the mobile shop stops, Grosir for shops), then ask quantity and timing",
       "Price sent, no reply":"Follow up within 48 hours with one concrete offer (tier price and delivery date), not the whole catalogue",
       "Template note (catalogue sent)":"Log what the lead actually asked; a catalogue-only note can't be followed up",
       "Khusus Petani price (HKP)":"Help the farmer finish HKP eligibility (farm location, KTP) so the cheapest price applies",
       "Shop / wholesale buyer":"Hand over to the Grosir offer with minimum order and margin",
-      "Waiting for the mobile shop":"Share the next Toling date for that area, or the HKP price with delivery if no stop is planned",
-      "Shipping cost or delivery":"Quote the landed cost; point to a Toling stop (no shipping) where there is one",
+      "Waiting for the mobile shop":"Share the next Toko Keliling date for that area, or the HKP price with delivery if no stop is planned",
+      "Shipping cost or delivery":"Quote the landed cost; point to a Toko Keliling stop (no shipping) where there is one",
       "Warehouse pick-up":"Confirm the warehouse address and stock for pick-up",
       "Out of stock or SKU unavailable":"Call back when stock lands; fix products priced Rp0 in the app",
       "Payment terms or documents":"Explain payment options and document steps once, in writing",
@@ -2606,7 +2604,7 @@ function teamSpecs(A,N,pre){
       rows:[{cards:[{title:"What the discussion notes show, by reason",sub:`Read from “Detail Pembahasan” for ${withN} of ${all} leads who didn't order; a note can show several things`,
         table:{colW:[14,11,12,23,12,8,22],head:["Reason","Leads","Purpose","What the notes show","Products named","Need named","Next step"],align:["l","r","l","l","l","l","l"],rows}}]}],
       notes:[askAll&&`<b>${askAll} of ${withN} leads asked the price${noRep?` and ${noRep} went quiet after the price was sent`:""}.</b> These are open enquiries, not refusals: answer with the cheapest tier that fits the buyer and a delivery date.`,
-        tok&&`<b>${tok} ${tok===1?"lead is":"leads are"} waiting for the mobile shop (Toling).</b> Publish the Toling schedule per area; Toling has no shipping cost, which is often the deciding point.`,
+        tok&&`<b>${tok} ${tok===1?"lead is":"leads are"} waiting for the mobile shop (Toko Keliling).</b> Publish the Toko Keliling schedule per area; Toko Keliling has no shipping cost, which is often the deciding point.`,
         tpl&&`<b>${tpl} notes only say a catalogue was sent.</b> They don't say what the lead needs, so they can't be followed up or sized.`,
         GA.length>G.length&&`<b>Also:</b> ${esc(GA.slice(G.length).map(g=>`${short(g.k).toLowerCase()} ${g.n}`).join(", "))}.`,
         A.reasonImputed&&`<b>${A.reasonImputed} of ${all} leads had no reason logged</b> and are counted as still inquiring.`,

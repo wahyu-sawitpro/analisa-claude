@@ -307,7 +307,8 @@ function analyse(sources,opt={}){
   // is the same seed category as "Benih", so the weeks compare like for like
   lines.forEach(l=>{ if(!l.category) return; const parts=String(l.category).split(";").map(x=>x.trim()).filter(Boolean);
     if(parts.length>1){ l.catTag=parts.slice(0,-1).join("; "); l.category=parts[parts.length-1]; }
-    if(/^benih\s*(&|dan)\s*bibit$/i.test(l.category)) l.category="Benih"; });
+    if(/^benih\s*(&|dan)\s*bibit$/i.test(l.category)) l.category="Benih";
+    if(/^(toling|tokling)$/i.test(l.category)) l.category="Toko Keliling"; });
   // A line exported without a product category takes the category the same item has on other lines (or, failing
   // that, the category of items that share its first words, e.g. "Benih Sawit Topaz ...")
   if(lines.some(l=>!l.category)&&lines.some(l=>l.category)){
@@ -722,10 +723,10 @@ const purposeLabel=v=>{ const c=clean(v); if(!c) return null; const m=PURPOSE_EN
 const respLabel=v=>{ const m=RESP_EN.find(([re])=>re.test(v||"")); return m?m[1]:clean(v); };
 const barrierOf=r=>[r.reason||(r.reasonRaw&&trReason(r.reasonRaw))||STILL_INQ,r.respRaw&&respLabel(r.respRaw)].filter(Boolean).join(" · ");
 // SawitPRO price tiers (product_cat), cheapest to most expensive, as the user defined them:
-// Khusus Petani (farmer price, close to the subsidised price), Toling (mobile shop: sells at set stops, so the
+// Khusus Petani (farmer price, close to the subsidised price), Toko Keliling (mobile shop: sells at set stops, so the
 // customer pays no shipping), Grosir (wholesale) and Retail (the standard app price).
 const PRICE_TIERS=[["Khusus Petani",/khusus\s*petani|\bhkp\b/i,"Farmer price, close to the subsidised price"],
-  ["Toling",/toling|toko\s*keliling|tokling/i,"Mobile shop at set stops; no shipping for the customer"],
+  ["Toko Keliling",/toling|toko\s*keliling|tokling/i,"Mobile shop at set stops; no shipping for the customer"],
   ["Grosir",/grosir/i,"Wholesale, for shops and bulk buyers"],["Retail",/^pupuk(\s*sawitpro)?$|retail|eceran/i,"Standard app price"]];
 const priceTierOf=c=>{ const t=PRICE_TIERS.find(([,re])=>re.test(String(c||"").trim())); return t?t[0]:null; };
 function priceTiers(L){
@@ -908,7 +909,7 @@ let FC_END=null;
 const FC_AREAS=[["Riau",/^riau$/],["Sumatera Utara",/^sumatera utara$|^sumut$/],["Sumatera Selatan",/^sumatera selatan$|^sumsel$|^lampung$|^jambi$|^bengkulu$/]];
 const FC_AREA_NOTE={"Sumatera Selatan":"incl. Lampung, Jambi, Bengkulu"};
 const areaOf=p=>{ const s=norm(p); const a=FC_AREAS.find(([,re])=>re.test(s)); return a?a[0]:null; };
-// Price tier from the sales product category: Pupuk = reguler, Grosir = grosir, Toling = toko keliling, Khusus Petani.
+// Price tier from the sales product category: Pupuk = reguler, Grosir = grosir, Toko Keliling = toko keliling, Khusus Petani.
 const tierOf=c=>{ const s=norm(c); return /grosir/.test(s)?"Grosir":/toling|toko keliling/.test(s)?"Toko Keliling":/khusus petani/.test(s)?"Khusus Petani":"Reguler"; };
 const skuKey=n=>norm(String(n||"").replace(/\((grosir|khusus petani|toko keliling)\)/ig,"")).replace(/\s*kg\b/g,"kg");
 const skuName=n=>clean(String(n||"").replace(/\s*\((grosir|khusus petani|toko keliling)\)/ig,""));

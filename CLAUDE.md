@@ -18,11 +18,11 @@ added to this deck, not built as separate decks.
   (no both-teams trend, no "Teams at a glance"; the executive summary shows each team on its own). In each team section
   first the summary slide, the only slide that uses the 4 weeks: at the top a table (total sales last week, weekly
   target, % of target, the week before, WoW) when the target file is uploaded, otherwise four deltas (sales last week vs the week before,
-  sales vs the median of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
-  median, worded "average"), a chart of total sales for the 4 weeks, the week-by-week table (no average row) and under it a "Top category"
-  card (category with the most sales and with the most orders, the week before vs last week). The whole slide computes the median but
-  words it as "average" / "avg" (deltas vs the 3-week median; "Avg order" in the table = median order value). Its yellow box, short lines
-  only: (1) why sales rose/fell: orders and the average order (median), in plain words; (2) the category that sold
+  sales vs the average of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
+  average), a chart of total sales for the 4 weeks and the week-by-week table (no average row; no "Top category" card). The whole slide uses the plain average
+  (mean), the same way for every week: "Avg order" = sales ÷ orders (unique invoices), 3-week average = mean of the 3
+  earlier weeks (the user asked for this after a median phase; keep it consistent). Its yellow box, short lines
+  only: (1) why sales rose/fell: orders and the average order (sales ÷ orders), in plain words; (2) the category that sold
   most last week, by sales, and its share of last week's sales; (3) the category whose sales fell most vs the week
   before; (4) the category whose sales rose most. Never a long analysis. Every slide after it
   compares last week with the week before only. Then the sales slide (last week vs the week before), then
@@ -43,7 +43,7 @@ added to this deck, not built as separate decks.
   interest to buy now" and treat it as an open enquiry. A lead who didn't order with no reason logged counts as the
   same "Still inquiring" reason (the notes slide says how many were filled in this way).
 - **SawitPRO price tiers, cheapest to most expensive:** Khusus Petani (farmer price, close to the subsidised price),
-  Toling (toko keliling: sells at set stops, so the customer pays no shipping), Grosir (wholesale), Retail (product_cat
+  Toko Keliling ("Toling" in exports; always written Toko Keliling on slides: sells at set stops, so the customer pays no shipping), Grosir (wholesale), Retail (product_cat
   "Pupuk"). Use this order on the "price tiers" slide and in every price-related finding or action.
 - **Price tiers are also a sales lens:** compare each tier last week vs the week before and say which tier led and
   which overtook which (e.g. "Toling outsold Grosir last week; the week before Grosir led").
