@@ -1815,6 +1815,12 @@ function narrative(A){
       if(!up&&!flat&&stop.length&&stopG>=Math.abs(W.dG)*.3){ const gain=W.pic.filter(x=>x.d>0)[0];
         N.wowNotes.splice(Math.min(3,N.wowNotes.length),0,`<b>PICs:</b> ${stop.length} of ${nPrev} who sold the week before sold nothing last week (${esc(stop.slice(0,3).map(x=>`${x.k} ${rp(x.prev)}`).join(", "))}${stop.length>3?", …":""}: ${rp(stopG)}, ${Math.round(stopG/Math.abs(W.dG)*100)}% of the drop)${gain?`; ${esc(gain.k)} grew ${sg(gain.d)}`:""}.`);
         N.wowNotes=N.wowNotes.slice(0,4); } }
+    // One PIC carrying most of last week's sales (while others who sold in the two weeks didn't): a dependency to name
+    { const cur=[...c.pic.entries()].filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]), all=new Set([...c.pic.keys(),...p.pic.keys()].filter(k=>(c.pic.get(k)||0)+(p.pic.get(k)||0)>0));
+      const top=cur[0], sh=top&&c.gmv>0?top[1]/c.gmv:0;
+      if(top&&sh>=.6&&all.size>=3){ const s=`${esc(top[0])} brought ${Math.round(sh*100)}% of last week's sales (${rp(top[1])}); ${cur.length} of ${all.size} PICs who sold in the two weeks sold last week.`;
+        const i=N.wowNotes.findIndex(x=>/^<b>(PICs|Biggest swings):/.test(x));
+        if(i>=0) N.wowNotes[i]+=" "+s; else N.wowNotes=[...N.wowNotes.slice(0,3),`<b>PICs:</b> ${s}`]; } }
   }
 
   // Month-by-month trend (when the sales export covers two or more full months)
