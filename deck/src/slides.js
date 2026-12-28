@@ -819,6 +819,13 @@ function teamSpecs(A,N,pre){
     }
     // weeks in a row that sales moved the same way (last week vs the week before, and so on back): 3 weeks = a trend
     const streak=(()=>{ const d=W.slice(1).map((x,i)=>Math.sign(x.gmv-W[i].gmv)); let n=0; const s=d[d.length-1]; for(let i=d.length-1;i>=0&&s&&d[i]===s;i--) n++; return n>=2?` · ${n===2?"2nd":n===3?"3rd":n+"th"} weekly ${s<0?"fall":"rise"} in a row`:""; })();
+    // pre-orders at Rp0 last week: on the "sold most" line when the box already has three findings, else a line of their own
+    const preNote=(()=>{ const pl=(A.preLines||[]).filter(l=>l.date&&+l.date>=+L.start&&+l.date<+L.start+7*864e5); if(!pl.length) return null;
+          const n=new Set(pl.map((l,i)=>l.invoice||l.orderNo||i)).size, q=pl.reduce((t,l)=>t+(l.qty||0),0), it=[...new Set(pl.map(l=>shortItem(l.item)||l.item).filter(Boolean))];
+          const t=`${n} pre-order${n===1?"":"s"} at Rp0 (${nf.format(q)} units${it.length?`, ${esc(it.slice(0,2).join(", "))}`:""}), not counted in sales or orders`;
+          // with the three findings already there, the pre-orders ride on the "sold most" line so the box stays three lines
+          const k=why.findIndex(x=>/^<b>Sold most/.test(x)); if(why.length>=3&&k>=0){ why[k]=why[k].replace(/\.$/,`; plus ${t}.`); return null; }
+          return `<b>Plus ${t}</b>: demand booked.`; })();
     S.push({kicker:pre+"Sales trend · last 4 weeks",title:`${rp(L.gmv)} last week${A.lastDays<7?` (to ${fds(A.dataEnd)})`:""}: ${dPct(L.gmv,P.gmv)} vs the week before, ${dPct(L.gmv,md)} vs the ${nP}-week average; ${inv(L)} orders (${dPct(inv(L),inv(P))}, ${dPct(inv(L),mi)})`,
       rows:[A.target&&A.target.target?{h:70,cards:[{table:{colW:[22,20,20,18,20],head:["Total sales (last week)","Weekly target","% of target","Week before","WoW"],align:["c","c","c","c","c"],
           rows:[[{v:rp(L.gmv),bold:true},rp(A.target.target),{v:`${Math.round(L.gmv/A.target.target*100)}%`,bold:true},rp(P.gmv),{v:dPct(L.gmv,P.gmv),bold:true}]]}}]}
@@ -833,6 +840,7 @@ function teamSpecs(A,N,pre){
             rows:[["Most sales",...[P,L].map(w=>{ const t=[...w.cat].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${rp(t[1])}`:"–"; })],
               ["Most orders",...[P,L].map(w=>{ const t=[...w.catOrders].sort((a,b)=>b[1]-a[1])[0]; return t?`${t[0]} · ${t[1]} order${t[1]===1?"":"s"}`:"–"; })]].map(r=>[{v:r[0],bold:true},r[1],{v:r[2],bold:true}])}}]}]}],
       notes:[...why,
+        preNote
         ].filter(Boolean)});
     { const sp=S[S.length-1]; sp.notesMax=18+17*sp.notes.length; }  // short one-line findings: size the box to them
     // categories: units vs sales, last week vs the week before

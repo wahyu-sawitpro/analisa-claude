@@ -299,6 +299,10 @@ function analyse(sources,opt={}){
   // Sales: the same order line in two uploaded files counts once
   { const seen=new Map(); for(let i=lines.length-1;i>=0;i--){ const l=lines[i], k=[l.orderNo||l.invoice,l.item,l.qty,l.gmv].join("|");
       if(l.orderNo||l.invoice){ if(seen.has(k)&&seen.get(k)!==l._src){ lines.splice(i,1); continue; } seen.set(k,l._src); } } }
+  // Pre-orders exported at Rp0 (e.g. "Topaz Pre-Order") are demand, not sales yet: kept apart so they don't count as orders
+  // or units (the summary slide mentions them); their dates still count for how far the data runs
+  A.preLines=lines.filter(l=>!l.gmv&&/pre-?\s*order/i.test(String(l.item||"")+" "+String(l.category||"")));
+  if(A.preLines.length){ const pre=new Set(A.preLines); lines.splice(0,lines.length,...lines.filter(l=>!pre.has(l))); }
   // A category exported with a tag in front ("Affiliate TimPRO;Benih & Bibit") keeps the product part; "Benih & Bibit"
   // is the same seed category as "Benih", so the weeks compare like for like
   lines.forEach(l=>{ if(!l.category) return; const parts=String(l.category).split(";").map(x=>x.trim()).filter(Boolean);
@@ -323,7 +327,7 @@ function analyse(sources,opt={}){
     const W=weeks.slice(0,4).reverse(), wl=w=>allLines.filter(l=>l.date&&wkOf(l.date)===w);
     A.weeks4=W.map(w=>({start:new Date(w),...weekSummary(wl(w))}));
     A.lines4=W.flatMap(w=>wl(w));
-    const last=A.weeks4[A.weeks4.length-1], end=Math.max(...allLines.filter(l=>l.date).map(l=>+l.date)), days=Math.floor((end-weeks[0])/864e5)+1;
+    const last=A.weeks4[A.weeks4.length-1], end=Math.max(...allLines.concat(A.preLines||[]).filter(l=>l.date).map(l=>+l.date)), days=Math.floor((end-weeks[0])/864e5)+1;
     A.lastDays=days>=6?7:days; A.dataEnd=new Date(end); // no sales on Sunday alone doesn't make the week partial
     if(A.lastDays<7) A.weeks4.forEach(x=>{ const cut=+x.start+days*864e5; x.lfl=wl(+x.start).filter(l=>+l.date<cut).reduce((t,l)=>t+(l.gmv||0),0); });
     const prior=A.weeks4.slice(0,-1); A.avgPrior=prior.length?prior.reduce((t,x)=>t+x.gmv,0)/prior.length:null;
