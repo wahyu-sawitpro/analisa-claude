@@ -19,7 +19,8 @@ added to this deck, not built as separate decks.
   first the summary slide, the only slide that uses the 4 weeks: at the top a table (total sales last week, weekly
   target, % of target, the week before, WoW) when the target file is uploaded, otherwise four deltas (sales last week vs the week before,
   sales vs the average of the 3 earlier weeks, orders = unique invoices vs the week before, orders vs the 3-week
-  average), a chart of total sales for the 4 weeks and the week-by-week table (no average row; no "Top category" card). The whole slide uses the plain average
+  average), a chart of total sales for the 4 weeks and the week-by-week table (no average row; no "Top category" card; its "Top category (sales)" column = the
+  category with the most sales that week, with its sales and share of the week's sales, never ranked by orders). The whole slide uses the plain average
   (mean), the same way for every week: "Avg order" = sales ÷ orders (unique invoices), 3-week average = mean of the 3
   earlier weeks (the user asked for this after a median phase; keep it consistent). Its yellow box, short lines
   only: (1) why sales rose/fell: orders and the average order (sales ÷ orders), in plain words; (2) the category that sold

@@ -840,8 +840,8 @@ function teamSpecs(A,N,pre){
         {v:dPct(inv(L),inv(P)),u:"",l:`Orders vs week before (${inv(P)})`},
         {v:dPct(inv(L),mi),u:"",l:`Orders vs ${nP}-week avg (${f1(mi)})`}]}]},
       {cards:[{w:.95,title:"Total sales, last 4 weeks",sub:A.lastDays<7?`* Last week stops on ${fds(A.dataEnd)} (${A.lastDays} of 7 days)${A.avgPriorLfl!=null?`; on the same ${A.lastDays} days: ${dPct(L.lfl,A.avgPriorLfl)} vs avg`:""}`:"Weeks start on Monday; orders = unique invoices",chart:{type:"column",cats:W.map((x,i)=>`${wkLab(A,x,i)}\n${inv(x)} orders`),series:[{name:"Sales",color:CAT[0],values:W.map(x=>x.gmv),colors:W.map((x,i)=>i===W.length-1?CAT[1]:CAT[0])}],fmt:rp,lblH:38}},
-        {w:1.2,title:"Week by week"+streak,table:{colW:[12,14,9,10,13,13,22],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category"],align:["l","r","r","r","r","r","l"],
-          rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(inv(x)?x.gmv/inv(x):0),rp(x.newGmv),tc?`${tc[0]} ${pct(tc[1],x.gmv)}%`:"–"]; })}}]}],
+        {w:1.2,title:"Week by week"+streak,sub:"Top category = the category with the most sales that week, its share of the week's sales",table:{colW:[10,10,8,6,11,10,35],head:["Week","Sales","Orders","Cust.","Avg order","New cust.","Top category (sales)"],align:["l","r","r","r","r","r","l"],
+          rows:W.map((x,i)=>{ const tc=[...x.cat].sort((a,b)=>b[1]-a[1])[0]; return [{v:wkLab(A,x,i),bold:i===W.length-1},rp(x.gmv),String(inv(x)),String(x.customers),rp(inv(x)?x.gmv/inv(x):0),rp(x.newGmv),tc?`${tc[0]} ${rp(tc[1])} (${pct(tc[1],x.gmv)}%)`:"–"]; })}}]}],
       notes:[...why,
         preNote
         ].filter(Boolean)});
