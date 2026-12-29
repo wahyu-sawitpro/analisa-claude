@@ -613,7 +613,7 @@ const acqPrior=Q=>{ const pr=Q.weeks.slice(0,-1); return {weeks:pr,avg:pr.length
 const isBulk=k=>/injected|from tye/i.test(k||"");  // Topaz from TYE: a batch added by data-mesocarp like the injected sources
 const acqChg=(d,p)=>`${sg(d)}${p>=5?` (${d>=0?"+":"−"}${Math.abs(Math.round(d/p*100))}%)`:!p&&d?" (new)":""}`;
 // shorter display names for long utm sources (table cells and chart legends)
-const srcShort=k=>String(k).replace(/^Injected from Smallholder Team Leads$/i,"Smallholder Team Leads");
+const srcShort=k=>String(k);
 function acqChannelTable(Q){
   const L=Q.L, P=Q.P, keys=Q.srcs.filter(k=>(L.src.get(k)||0)||(P&&P.src.get(k)));
   const ch=keys.map(k=>{ const l=L.src.get(k)||0, p=P?P.src.get(k)||0:0; return {k,l,p,d:l-p}; }).sort((x,y)=>y.l-x.l||y.p-x.p);
@@ -877,7 +877,7 @@ function acqOverviewSpec(Q,pre){
   const story=(()=>{ const out=[], F=acqFacts(Q), k=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(Math.round(v)), R=v=>nf.format(Math.round(v));
     if(F.adsW.length&&F.after.length&&F.afterGa<F.adsGa/2) out.push(`<b>Without Google Ads, acquisition has halved:</b> ~${R(F.adsApp)} new farmers a week while ads ran (${F.span(F.adsW)}) vs ~${R(F.afterApp)} since ads fell to ~${R(F.afterGa)} a week; nothing has filled the gap.`);
     else if(F.adsW.length&&!F.after.length) out.push(`<b>Google Ads is still the volume engine:</b> ${R(F.ga(L))} farmers from ads last week, ${pct(F.ga(L),L.total)}% of the total; any pause in ads shows straight away in the weekly number.`);
-    if(P&&L.total>P.total&&F.app(L)<F.app(P)){ const b=[...L.src].filter(([x,v])=>isBulk(x)&&v).sort((x,y)=>y[1]-x[1])[0]; if(b) out.unshift(`<b>Why it rose:</b> ${nf.format(b[1])} farmers were registered by the ${b[0].replace(/^injected (from )?/i,"").replace(/ leads$/i," (team leads)")}; through the app, new farmers fell again (${R(F.app(P))} → ${R(F.app(L))}), so the real trend is still down.`); }
+    if(P&&L.total>P.total&&F.app(L)<F.app(P)){ const b=[...L.src].filter(([x,v])=>isBulk(x)&&v).sort((x,y)=>y[1]-x[1])[0]; if(b) out.unshift(`<b>Why it rose:</b> ${nf.format(b[1])} of last week's farmers came from utm ${b[0]}${(()=>{ const d=(Q.rawRows||[]).filter(r=>r.w===L.w&&r.src===b[0]&&r.jd).map(r=>fds(r.jd)), m=new Map(); d.forEach(x=>m.set(x,(m.get(x)||0)+1)); const t=[...m].sort((x,y)=>y[1]-x[1])[0]; return t&&t[1]>=b[1]*.6?` (${t[1]} of them on ${t[0]})`:""; })()}; without it, new farmers fell again (${R(F.app(P))} → ${R(F.app(L))}).`); }
     const pk=F.socW.find(x=>x.w===F.orgPeak), lastS=F.socW[F.socW.length-1];
     if(pk&&pk.n&&F.org(L)<F.org(F.orgPeak)) out.push(`<b>KOL / Petani Juara posts help but can't carry it alone:</b> Other channel peaked at ${R(F.org(F.orgPeak))} in the week of ${F.orgPeak.short} (${pk.n} posts, ${k(pk.v)} views), then slid to ${R(F.org(L))} as posts fell to ${lastS.n} a week.`);
     if(T&&T.weekly&&!/Why it rose/.test(out[0]||"")){ out.push(`<b>The target needs a step change:</b> even the best week (${R(F.bestApp)}) was ${Math.round(F.bestApp/T.weekly*100)}% of the ${nf.format(T.weekly)} needed; ads would about double it, but the gap needs more budget and new channels.`); }
