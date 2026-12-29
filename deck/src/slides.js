@@ -501,7 +501,7 @@ function acqSpecs(Q,pre){
   // Weekly trend by channel and the days of the week
   const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   S.push({kicker:pre+`Acquisition · ${W.length}-week trend`,
-    title:P?`${(()=>{ const g=Q.dSrc.filter(x=>x.d>0&&!isBulk(x.k)).sort((a,b)=>b.d-a.d)[0]; return g?`${g.k} grew most (${sg(g.d)})`:"No channel grew"; })()}; the peak was ${nf.format(Q.peak.total)} in the week of ${Q.peak.short}`:`${W.length} weeks of registrations`,
+    title:P?`${(()=>{ const g=Q.dSrc.filter(x=>x.d>0&&!isBulk(x.k)).sort((a,b)=>b.d-a.d)[0]; const b=Q.dSrc.filter(x=>x.d>0&&isBulk(x.k)).sort((a,b)=>b.d-a.d)[0]; return b&&(!g||b.d>g.d*3)?`${b.k} added ${sg(b.d)} in a batch${g?`; ${g.k} grew most in the app (${sg(g.d)})`:""}`:g?`${g.k} grew most (${sg(g.d)})`:"No channel grew"; })()}; the peak was ${nf.format(Q.peak.total)} in the week of ${Q.peak.short}`:`${W.length} weeks of registrations`,
     rows:[{cards:[
       {w:1.3,title:"Farmers registered per week, by channel",sub:`Registration weeks start on Monday${Q.dropped?`; the week of ${fds(new Date(Q.dropped.w))} is left out`:""}`,chart:{type:"column",stacked:true,cats:W.map(x=>x.short),
         series:Q.srcs.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(x=>x.src.get(k)||0)})),lblH:24}},
@@ -611,13 +611,15 @@ function acqBuyersSpecs(Q,pre){
 // Average of every complete week before last week (the running week is already left out).
 const acqPrior=Q=>{ const pr=Q.weeks.slice(0,-1); return {weeks:pr,avg:pr.length?pr.reduce((t,w)=>t+w.total,0)/pr.length:null,med:pr.length?median(pr.map(w=>w.total)):null}; };
 const isBulk=k=>/injected|from tye/i.test(k||"");  // Topaz from TYE: a batch added by data-mesocarp like the injected sources
-const acqChg=(d,p)=>`${sg(d)}${p?` (${d>=0?"+":"−"}${Math.abs(Math.round(d/p*100))}%)`:d?" (new)":""}`;
+const acqChg=(d,p)=>`${sg(d)}${p>=5?` (${d>=0?"+":"−"}${Math.abs(Math.round(d/p*100))}%)`:!p&&d?" (new)":""}`;
+// shorter display names for long utm sources (table cells and chart legends)
+const srcShort=k=>String(k).replace(/^Injected from Smallholder Team Leads$/i,"Smallholder Team Leads");
 function acqChannelTable(Q){
   const L=Q.L, P=Q.P, keys=Q.srcs.filter(k=>(L.src.get(k)||0)||(P&&P.src.get(k)));
   const ch=keys.map(k=>{ const l=L.src.get(k)||0, p=P?P.src.get(k)||0:0; return {k,l,p,d:l-p}; }).sort((x,y)=>y.l-x.l||y.p-x.p);
   const sh=v=>!v?"–":v/L.total<.005?"<1%":`${pct(v,L.total)}%`;
-  const MAXR=6, act=ch.filter(c=>c.l), top=act.length>MAXR?act.slice(0,MAXR-1):act, rest=act.slice(top.length);  // fit the card: sources past the 6th go into one row
-  const rows=top.map(c=>[{v:c.k,bold:true},{v:nf.format(c.l),bold:true},sh(c.l),P?{v:acqChg(c.d,c.p),bold:c.d>0&&!isBulk(c.k)}:"–"]);
+  const MAXR=5, act=ch.filter(c=>c.l), top=act.length>MAXR?act.slice(0,MAXR-1):act, rest=act.slice(top.length);  // fit the card: sources past the 6th go into one row
+  const rows=top.map(c=>[{v:srcShort(c.k),bold:true},{v:nf.format(c.l),bold:true},sh(c.l),P?{v:acqChg(c.d,c.p),bold:c.d>0&&!isBulk(c.k)}:"–"]);
   if(rest.length){ const l=rest.reduce((t,c)=>t+c.l,0), p=rest.reduce((t,c)=>t+c.p,0); rows.push([{v:`${rest.length} smaller sources`},{v:nf.format(l),bold:true},sh(l),P?acqChg(l-p,p):"–"]); }
   rows.push([{v:"Total",bold:true},{v:nf.format(L.total),bold:true},"100%",P?{v:acqChg(L.total-P.total,P.total),bold:true}:"–"]);
   return {w:1,title:"Channels last week",table:{dense:true,colW:[44,13,12,31],head:["Channel","Last week","Share","Change"],align:["l","r","r","r"],rows}};
@@ -724,7 +726,7 @@ function acqTopazUtmSpec(Q,pre){
     {v:nf.format(purch),u:"",l:`Purchasing Topaz: joined and bought in the same week${P?` (${g(P,TOPAZ_SRCS[1][0])} before)`:""}`},
     {v:nf.format(inj),u:"",l:`Added in bulk: ${g(L,TOPAZ_SRCS[2][0])} Toko Sawit buyers${tye?`, ${tye} from TYE`:""}${P?` (${g(P,TOPAZ_SRCS[2][0])+g(P,TYE)} before)`:""}`}];
   return {kicker:pre+"Topaz · users who came through Topaz",
-    title:`${nf.format(tot(L))} Topaz users last week${inj?`, ${inj} of them added in bulk`:""}; only ${view+purch} joined through the app (${view} viewed Topaz first, ${purch} bought on joining)`,
+    title:inj?`${nf.format(tot(L))} Topaz users last week, ${inj} of them added in bulk; only ${view+purch} joined through the app (${view} viewed Topaz first, ${purch} bought on joining)`:`Only ${nf.format(tot(L))} Topaz user${tot(L)===1?"":"s"} last week, all through the app (${view} viewed Topaz first, ${purch} bought on joining)`,
     rows:[{h:84,cards:[{kpiRow:kp}]},{cards:[
       {w:.9,title:"Topaz users per week",sub:"By Topaz utm source",chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:TOPAZ_SRCS.map(([k],i)=>({name:k.replace(" (bought Topaz on join day)",""),color:[CAT[0],CAT[1],"#9AA592",CAT[3]||"#D9A441"][i],values:W.map(w=>g(w,k))})),lblH:22}},
       {w:1.4,title:"The Topaz sources",sub:`Last week vs the week before${P?` (${P.label})`:""}; bought = Topaz within 7 days of joining`,table:{dense:true,colW:[24,42,10,9,15],head:["Source","Who they are","Last week","Before","Bought"],align:["l","l","r","r","l"],rows}}]}],
@@ -745,7 +747,7 @@ function acqTopazSpec(Q,pre){
     {v:`Rp${nf.format(Math.round(s/L.total))}`,u:"",l:`per new account; at ${(ACQ_ROI*100).toFixed(0)}% ROI Rp${nf.format(Math.round(s/L.total*ACQ_ROI))} vs Rp${nf.format(ACQ_CAC)} CAC`}];
   const all=L.buyH7.reduce((t,r)=>t+r.salesH7,0);
   return {kicker:pre+"Sales · Topaz seed from new farmer accounts",
-    title:T.length?`Topaz conversion is low: only ${T.length} of ${nf.format(L.total)} new accounts bought (${(rateT*100).toFixed(1)}%), but each spent ${rp(perBuyer)}`:`No new account bought Topaz within 7 days last week${P?`, down from ${TP.length} buyer${TP.length===1?"":"s"} and ${rp(sp)} the week before`:""}`,
+    title:T.length?`Topaz conversion is low: only ${T.length} of ${nf.format(L.total)} new accounts bought (${(rateT*100).toFixed(1)}%), but each spent ${rp(perBuyer)}`:`No new account bought Topaz within 7 days last week${P?(TP.length?`, down from ${TP.length} buyer${TP.length===1?"":"s"} and ${rp(sp)} the week before`:", the same as the week before"):""}`,
     rows:[{h:84,cards:[{kpiRow:kp}]},{cards:[
       {w:1,title:"Topaz H+7 by registration week",sub:"Topaz (benih) bought within 7 days by each week's new accounts",chart:{type:"column",cats:W.map(w=>w.short),series:[{name:"Topaz",values:W.map(tS),colors:W.map((w,i)=>i===W.length-1?CAT[0]:"#A9B7A0")}],fmt:v=>v?rp(v).replace("Rp",""):"0",lblH:22}},
       {w:1.1,title:"Topaz buyers by source",table:{colW:[56,14,30],head:["Source · campaign","Buyers","Topaz H+7"],align:["l","r","r"],rows:[...byG.values()].sort((a,b)=>b.s-a.s).map(o=>[o.k,{v:String(o.b),bold:true},{v:rp(o.s),bold:true}]).concat(T.length?[]:[["No Topaz buyer last week","",""]])}},
@@ -845,12 +847,12 @@ function acqNarr(Q,topic){
 function acqWeeklyChart(Q,w=1){ const W=Q.weeks, {med:avg}=acqPrior(Q);
   return {w,title:"Users per week, by channel",sub:`Complete weeks; median ${avg!=null?nf.format(Math.round(avg)):"–"}`,
     chart:{type:"column",stacked:true,cats:W.map(w=>w.short),series:(()=>{ const ks=Q.srcs.filter(k=>W.some(w=>w.src.get(k))), tot=k=>W.reduce((t,w)=>t+(w.src.get(k)||0),0), big=ks.filter(k=>tot(k)>=W.reduce((t,w)=>t+w.total,0)*.03), small=ks.filter(k=>!big.includes(k));
-      return [...big.map((k,i)=>({name:k,color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}}; }
+      return [...big.map((k,i)=>({name:srcShort(k),color:srcC(k,i),values:W.map(w=>w.src.get(k)||0)})),...(small.length?[{name:"Smaller sources",color:"#C9CFC2",values:W.map(w=>small.reduce((t,k)=>t+(w.src.get(k)||0),0))}]:[])]; })(),lblH:24}}; }
 // Channels breakdown and successful content format: the channel chart and table, the social media posts of the last
 // 2 weeks, and which content format (activity in organic-content.json) gets the most views per post.
 function acqChannelFormatSpec(Q,pre){
   const L=Q.L, P=Q.P, kv=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(v), chk=socialChecked();
-  const two=acqSocial2w(Q), posts=(two.length?two:acqSocialLatest(Q).posts).slice(0,5);
+  const two=acqSocial2w(Q), posts=[...(two.length?two:acqSocialLatest(Q).posts)].sort((a,b)=>b.views-a.views).slice(0,3);
   const oth=L.src.get("Other channel")||0, othP=P?P.src.get("Other channel")||0:0, ch=[...L.src].filter(([k,v])=>v&&!isBulk(k)).sort((a,b)=>b[1]-a[1]), lead=ch[0];
   const postCard={w:1,title:two.length?"Social media, last 2 weeks":"Social media, latest posts",sub:`No UTM: counted under Other channel${chk?`; views as of ${fds(chk)}`:""}`,table:{dense:true,colW:[14,30,20,18,18],head:["Date","Account","Activity","Platform","Views"],align:["l","l","l","l","r"],
     rows:posts.length?posts.map(c=>[fds(new Date(c.t)),`@${c.account}`,c.activity||"–",c.platform||"–",{v:kv(c.views),bold:true}]):[["No post listed","","","",""]]}};
@@ -875,9 +877,10 @@ function acqOverviewSpec(Q,pre){
   const story=(()=>{ const out=[], F=acqFacts(Q), k=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(Math.round(v)), R=v=>nf.format(Math.round(v));
     if(F.adsW.length&&F.after.length&&F.afterGa<F.adsGa/2) out.push(`<b>Without Google Ads, acquisition has halved:</b> ~${R(F.adsApp)} new farmers a week while ads ran (${F.span(F.adsW)}) vs ~${R(F.afterApp)} since ads fell to ~${R(F.afterGa)} a week; nothing has filled the gap.`);
     else if(F.adsW.length&&!F.after.length) out.push(`<b>Google Ads is still the volume engine:</b> ${R(F.ga(L))} farmers from ads last week, ${pct(F.ga(L),L.total)}% of the total; any pause in ads shows straight away in the weekly number.`);
+    if(P&&L.total>P.total&&F.app(L)<F.app(P)){ const b=[...L.src].filter(([x,v])=>isBulk(x)&&v).sort((x,y)=>y[1]-x[1])[0]; if(b) out.unshift(`<b>Why it rose:</b> ${nf.format(b[1])} farmers were registered by the ${b[0].replace(/^injected (from )?/i,"").replace(/ leads$/i," (team leads)")}; through the app, new farmers fell again (${R(F.app(P))} → ${R(F.app(L))}), so the real trend is still down.`); }
     const pk=F.socW.find(x=>x.w===F.orgPeak), lastS=F.socW[F.socW.length-1];
     if(pk&&pk.n&&F.org(L)<F.org(F.orgPeak)) out.push(`<b>KOL / Petani Juara posts help but can't carry it alone:</b> Other channel peaked at ${R(F.org(F.orgPeak))} in the week of ${F.orgPeak.short} (${pk.n} posts, ${k(pk.v)} views), then slid to ${R(F.org(L))} as posts fell to ${lastS.n} a week.`);
-    if(T&&T.weekly){ out.push(`<b>The target needs a step change:</b> even the best week (${R(F.bestApp)}) was ${Math.round(F.bestApp/T.weekly*100)}% of the ${nf.format(T.weekly)} needed; ads would about double it, but the gap needs more budget and new channels.`); }
+    if(T&&T.weekly&&!/Why it rose/.test(out[0]||"")){ out.push(`<b>The target needs a step change:</b> even the best week (${R(F.bestApp)}) was ${Math.round(F.bestApp/T.weekly*100)}% of the ${nf.format(T.weekly)} needed; ads would about double it, but the gap needs more budget and new channels.`); }
     if(socAll.top.length){ const by=new Map(); socAll.top.forEach(c=>{ const k=c.activity||c.platform||"Other"; if(!by.has(k)) by.set(k,[]); by.get(k).push(c); });
       const kv=v=>v>=1000?`${(Math.round(v/100)/10).toFixed(1).replace(/\.0$/,"")}K`:nf.format(v);
       out.push(`<b>Some top accounts on social media</b> that might help Other channel / organic ${socAll.recent?"that have been posted / live in the last 2 weeks":`(none in the last 2 weeks; latest posts: week of ${fds(new Date(socAll.week))})`}, per ${chk?fdl(chk):fdl(new Date())}:`);
